@@ -103,7 +103,6 @@ def test_disk_adapter_keeps_the_original_disk_assistant_identity(tmp_path, monke
     import sys
     from types import SimpleNamespace
     import diskhoard
-    from diskhoard.hoard_link.copilot_stdlib import CopilotRelay
     from talos_hoard.disk import create_app
     class Handler:
         def do_GET(self):
@@ -114,7 +113,6 @@ def test_disk_adapter_keeps_the_original_disk_assistant_identity(tmp_path, monke
         zipsplit=SimpleNamespace(REGISTRY=SimpleNamespace(jobs={})))
     monkeypatch.setitem(sys.modules, 'diskhoard.server', engine)
     monkeypatch.setattr(diskhoard, 'server', engine, raising=False)
-    monkeypatch.setattr(CopilotRelay, '_locate', lambda self: 'http://fixture.invalid')
     (tmp_path/'copilot-space-id').write_text('saved-disk-space', encoding='utf-8')
     with TestClient(create_app(tmp_path, 5220), base_url='http://127.0.0.1:5220') as client:
         result=client.get('/api/copilot/info')
@@ -122,6 +120,7 @@ def test_disk_adapter_keeps_the_original_disk_assistant_identity(tmp_path, monke
         info=result.json()
         assert info['app_id']==info['tool_server_id']=='diskhoard'
         assert info['data_space_id']=='saved-disk-space'
+        assert info['destination'] == 'unknown' and info['settings_url'] is None
 
 
 def test_audio_builds_with_the_shared_funes_identity_before_native_spa(synthetic, monkeypatch):
