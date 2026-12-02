@@ -12,7 +12,7 @@ from .capture.base import primary_index
 from .exclusions import first_match
 from .hoard_link.docs.imaging import dhash
 from .images import is_near_duplicate, signature
-from .settings import SettingsStore
+from .settings import Settings, SettingsStore
 from .store import ExclusionStore, FrameStore
 from .worker import OcrWorker
 
@@ -78,8 +78,8 @@ class Recorder:
         """Called after a settings change so a new interval/pause applies at once."""
         self._wake.set()
 
-    def state(self) -> str:
-        s = self.settings.get()
+    def state(self, settings: Settings | None = None) -> str:
+        s = settings if settings is not None else self.settings.get()
         if not s.enabled:
             return "disabled"
         if s.private:
@@ -91,19 +91,21 @@ class Recorder:
     # ---------- loop ----------
     def _run(self) -> None:
         last_idle = 0.0
+        interval = Settings().interval_s
         while not self._stop.is_set():
-            settings = self.settings.get()
             started = time.monotonic()
-            if self.state() != "watching":
-                self.idle_since = None
-            else:
-                try:
+            try:
+                settings = self.settings.get()
+                interval = settings.interval_s
+                if self.state(settings) == "watching":
                     self.tick()
                     self.last_error = None
-                except Exception as error:
-                    if str(error) != self.last_error:  # log once per distinct failure, not every tick
-                        log.warning("capture failed: %s", error)
-                    self.last_error = str(error)
+                else:
+                    self.idle_since = None
+            except Exception as error:
+                if str(error) != self.last_error:
+                    log.warning("capture failed: %s", error)
+                self.last_error = str(error)
             if self.on_idle and time.monotonic() - last_idle > 600:
                 last_idle = time.monotonic()
                 try:
@@ -111,7 +113,7 @@ class Recorder:
                 except Exception as error:  # never kill the loop
                     log.warning("housekeeping failed: %s", error)
             elapsed = time.monotonic() - started
-            self._wake.wait(max(0.2, settings.interval_s - elapsed))
+            self._wake.wait(max(0.2, interval - elapsed))
             self._wake.clear()
 
     def tick(self, now: float | None = None) -> TickResult:

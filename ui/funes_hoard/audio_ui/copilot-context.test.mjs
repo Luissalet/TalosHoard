@@ -82,12 +82,14 @@ test("buildContext: unfinished sessions skip minutes; unknown ids and errors giv
   assert.deepEqual(broken.active_objects.map((o) => o.kind), ["audio_session"]);
 });
 
-test("buildContext: the record page reports the session being recorded", async () => {
+test("buildContext: recording and search views report their own context", async () => {
   const rec = { session_id: "s-9", title: "Nota", kind: "voice_note", elapsed_s: 12.4 };
   const ctx = await buildContext({ hash: "#/grabar", getSession: async () => null, getMinutes: async () => null, getRecording: async () => rec });
   assert.deepEqual(ctx.active_objects, [{ kind: "audio_session", object_id: "s-9", title: "Nota", status: "recording", elapsed_s: 12, session_kind: "voice_note" }]);
   const idle = await buildContext({ hash: "#/buscar", getSession: async () => null, getMinutes: async () => null, getRecording: async () => rec });
-  assert.deepEqual(idle, { active_objects: [], view: { page: "search" } });
+  assert.deepEqual(idle, { active_objects: [], view: { page: "search", search_scope: { session_id: null } } });
+  const scoped = await buildContext({ hash: "#/buscar?session_id=s-1", getRecording: async () => rec });
+  assert.deepEqual(scoped, { active_objects: [], view: { page: "search", search_scope: { session_id: "s-1" } } });
 });
 
 test("forms answer the context request, sorted, and a broken form is skipped", () => {
