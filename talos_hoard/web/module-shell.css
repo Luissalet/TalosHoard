@@ -8,3 +8,9 @@
 .fusion-bar .fusion-functions { margin-left: auto; font-weight: 600; }
 .fusion-bar a:focus-visible { outline: 2px solid var(--hoard-accent); outline-offset: 3px; }
 @media (max-width: 550px) { .fusion-bar { gap: 12px; padding: 6px 12px; font-size: 12px; } .fusion-bar span { display: none; } .fusion-bar a:first-child { font-size: 12px; } }
+
+@media (max-width: 650px) {
+  main .grid:has(.wave) { grid-template-columns: minmax(0, 1fr); }
+  main .grid:has(.wave) > * { min-width: 0; }
+  main :is(.wave, audio) { min-width: 0; max-width: 100%; }
+}
