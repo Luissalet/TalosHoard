@@ -16,6 +16,11 @@ from .db import Database
 from .merge import Labelled
 
 KINDS = ("meeting", "interview", "note", "other")
+#: the family memory's spheres a session's minutes can belong to; "personal" (no project) is the default and what every
+#: session had before the field existed
+SPHERES = ("personal", "work", "freelance")
+DEFAULT_SPHERE = "personal"
+MAX_PROJECT = 120
 NO_SPEECH_NOTE = "(sin voz detectada)"
 STATUSES = ("recording", "processing", "done", "failed")
 
@@ -57,6 +62,8 @@ def session_row(row) -> dict:
         "error": row["error"],
         "origin": row["origin"],
         "stats": json.loads(row["stats"] or "{}"),
+        "sphere": (row["sphere"] if "sphere" in row.keys() else "") or DEFAULT_SPHERE,
+        "project": (row["project"] if "project" in row.keys() else "") or None,
     }
 
 
@@ -105,8 +112,16 @@ class SessionStore:
         return session_row(row) if row else None
 
     def update(self, session_id: str, **fields) -> dict | None:
-        allowed = {"title", "kind", "status", "ended_at", "audio_path", "duration_s", "notes", "tags", "error", "language", "stats"}
+        allowed = {"title", "kind", "status", "ended_at", "audio_path", "duration_s", "notes", "tags", "error", "language", "stats",
+                   "sphere", "project"}
         data = {k: v for k, v in fields.items() if k in allowed and v is not None}
+        if "sphere" in data and data["sphere"] not in SPHERES:
+            raise ValueError(f"sphere must be one of {', '.join(SPHERES)}.")
+        if "project" in data:
+            project = " ".join(str(data["project"]).split())
+            if len(project) > MAX_PROJECT:
+                raise ValueError(f"project must be at most {MAX_PROJECT} characters.")
+            data["project"] = project  # "" clears it
         if "stats" in data and not isinstance(data["stats"], str):
             data["stats"] = json.dumps(data["stats"])
         if "tags" in data:

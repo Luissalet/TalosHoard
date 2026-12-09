@@ -16,6 +16,8 @@ from ..export import FORMATS, MIME, render
 from ..importer import MAX_UPLOAD_BYTES
 from ..minutes import render_minutes_md
 from ..live import live_events
+from typing import Literal
+
 from ..settings import Kind, Language
 from ..store import KINDS
 from .deps import bounds, require_session, services
@@ -43,6 +45,10 @@ class PatchBody(BaseModel):
     # Tag changes that merge into the stored list (a stale copy of `tags` would overwrite a tag added meanwhile).
     add_tags: list[str] | None = Field(None, max_length=30)
     remove_tags: list[str] | None = Field(None, max_length=30)
+    # Where the minutes go in the family's memory: a sphere and an optional project ("" clears it). Unset sessions
+    # stay in the personal sphere without a project, as before.
+    sphere: Literal["personal", "work", "freelance"] | None = None
+    project: str | None = Field(None, max_length=120)
 
 
 def _lookup(error: Exception) -> HTTPException:

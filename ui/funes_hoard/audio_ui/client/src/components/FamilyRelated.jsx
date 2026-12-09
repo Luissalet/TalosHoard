@@ -6,6 +6,8 @@ import React, { useEffect } from "react";
 const SCRIPT = "/api/family/related.js";
 const PRIVATE_TAGS = ["privado", "privada", "private"];
 const RELATED_TEXT_ID = "minutes-related-text";
+/** What the panel says while nothing is asked (a private session, minutes being rewritten). */
+export const PRIVATE_LABEL = "Acta privada o en revisión: no se consulta en la familia.";
 let loading = null;
 
 const fold = (value) => String(value || "").normalize("NFKD").replace(/\p{M}/gu, "").trim().toLowerCase();
@@ -20,7 +22,8 @@ export function loadRelatedElement() {
 
 /** What the other apps of the family know about these final minutes. Only what Talos would publish of them is read
  * (summary, decisions, open questions; never the actions, names or transcript), and nothing at all while they are
- * being rewritten or when the session is private: the element then carries data-private and asks nothing. */
+ * being rewritten or when the session is private: the element then carries data-private and asks nothing (it watches
+ * that attribute, so one element serves the whole page; the server also declines private or unfinished minutes). */
 export default function MinutesRelated({ session, minutes, generating }) {
   useEffect(loadRelatedElement, []);
   if (!session || !minutes) return null;
@@ -31,9 +34,9 @@ export default function MinutesRelated({ session, minutes, generating }) {
     <div className="grid min-w-0 gap-1" data-related-for="minutes">
       <div id={RELATED_TEXT_ID} hidden>{isPrivate ? "" : text}</div>
       <hoard-related
-        key={`${uri}|${isPrivate ? "private" : "open"}`}
         uri={uri}
-        title={session.title || "Acta"}
+        item-title={session.title || "Acta"}
+        private-label={PRIVATE_LABEL}
         text-from={`#${RELATED_TEXT_ID}`}
         lang="es"
         limit="6"

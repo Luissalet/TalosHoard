@@ -89,6 +89,12 @@ MIGRATIONS: list[str] = [
     );
     CREATE INDEX requirement_links_ref ON requirement_links(ref);
     """,
+    # 6: where a session's minutes belong in the family's memory (sphere and optional project). Existing sessions keep
+    # the personal sphere without a project, which is where every set of minutes went before this column existed.
+    """
+    ALTER TABLE sessions ADD COLUMN sphere TEXT NOT NULL DEFAULT 'personal' CHECK (sphere IN ('personal', 'work', 'freelance'));
+    ALTER TABLE sessions ADD COLUMN project TEXT NOT NULL DEFAULT '';
+    """,
 ]
 
 

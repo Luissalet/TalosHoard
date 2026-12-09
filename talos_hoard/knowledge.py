@@ -63,6 +63,11 @@ ELIGIBLE_MINUTES = """
 """
 
 
+#: ``related_scope`` errors that refuse an item on purpose (private, not final, not published): «Related across the
+#: family» answers them as declined, so the panel stays silent instead of offering a Retry
+DECLINED_CODES = frozenset({"private", "not_final", "not_published"})
+
+
 class KnowledgeError(ValueError):
     """A publish request that cannot be honoured; ``code`` and ``status`` map to the HTTP answer."""
 
@@ -124,6 +129,22 @@ def make_scope(sphere: Any = "work", project: Any = None, world: Any = None) -> 
             raise KnowledgeError("bad_scope", f"{field} must be a name of 1-120 characters.")
         scope[field] = value.strip()
     return scope
+
+
+def session_scope(sphere: Any = None, project: Any = None) -> dict:
+    """The scope a meeting's minutes are filed under: the session's own sphere and project when it names them, the personal
+    sphere without a project otherwise (every session before the field existed, and an unreadable value)."""
+    project = " ".join(str(project or "").split()) or None
+    try:
+        return make_scope(sphere or "personal", project)
+    except KnowledgeError:
+        return make_scope("personal")
+
+
+def _scope_columns(db: sqlite3.Connection) -> str:
+    """``s.sphere, s.project`` when the audio database has them (migration 6), constant defaults otherwise."""
+    columns = {row[1] for row in db.execute("PRAGMA table_info(sessions)")}
+    return "s.sphere, s.project" if {"sphere", "project"} <= columns else "'personal', ''"
 
 
 def export_row(*, id: str, kind: str, title: str, text: str, scope: dict, started_at: Any, ended_at: Any,  # noqa: A002
@@ -276,6 +297,11 @@ class FamKnowClient:
         """The same private package's ``fam_related`` («Related across the family»), so Talos asks as ``talos``."""
         self._load()
         return importlib.import_module(self.PACKAGE + ".fam_related")
+
+    def open_links(self):
+        """The same private package's ``fam_open`` («Enlaces de la familia»), so Talos resolves and opens as ``talos``."""
+        self._load()
+        return importlib.import_module(self.PACKAGE + ".fam_open")
 
     def remember(self, item: dict, key: str) -> dict:
         return self._load()[1].remember(item, idempotency_key=key, timeout_s=PUSH_TIMEOUT_S)
@@ -441,12 +467,15 @@ class KnowledgePublisher:
 
         ``state`` is ``not_final`` (no final minutes), ``off`` (publishing off), ``importer`` (Mopple's importer reads
         them from the audio database: file mode, or minutes finished before push was turned on), ``waiting`` (push:
-        sent on the next tick), ``sent``, ``queued`` (in the outbox) or ``refused``.
+        sent on the next tick), ``sent``, ``queued`` (in the outbox) or ``refused``. ``scope`` is where they are filed
+        (the session's sphere and project). Mopple's importer still reads every set of minutes into the personal sphere,
+        so ``importer`` for minutes of another scope carries ``reason: "importer_files_personal"``.
         """
         if not isinstance(session_id, str) or not ID_RE.fullmatch(session_id):
             raise KnowledgeError("bad_id", "id is not a valid session id.")
         uri = uri_of("meeting_minutes", session_id)
-        out = {"session_id": session_id, "uri": uri, "publish": self.mode, "final": False, "state": "not_final", "reason": ""}
+        out = {"session_id": session_id, "uri": uri, "publish": self.mode, "final": False, "state": "not_final", "reason": "",
+               "scope": None}
         try:
             meeting = self._meeting(session_id)
         except sqlite3.Error as exc:
@@ -454,17 +483,23 @@ class KnowledgePublisher:
         if meeting is None:
             return out
         out["final"] = True
+        out["scope"] = self._scope_of(session_id)
+        other_scope = out["scope"] != make_scope("personal")
         if self.mode == "off":
             out["state"] = "off"
             return out
         if self.mode == "file":
             out["state"] = "importer"
+            if other_scope:
+                out["reason"] = "importer_files_personal"
             return out
         with self._lock:
             state = self._state()
             since = state["push_since"]
             if since is not None and float(meeting[2]) < float(since):
                 out["state"] = "importer"
+                if other_scope:
+                    out["reason"] = "importer_files_personal"
             elif uri in state["refused"]:
                 out["state"], out["reason"] = "refused", state["refused"][uri]
             elif uri in state["pushed"]:
@@ -477,8 +512,8 @@ class KnowledgePublisher:
     def related_scope(self, uri: Any) -> dict:
         """The memory scope in which to ask what other apps know about one of Talos's own items, as Talos files it.
 
-        * meeting minutes (``hoard://talos/digest/meeting-<session>``): the personal sphere, as ``sync_minutes`` and the
-          importer file them, and only for final minutes (a finished session with a written summary) that are not
+        * meeting minutes (``hoard://talos/digest/meeting-<session>``): the session's sphere and project (personal and
+          none unless the session names them), as ``sync_minutes`` files them, and only for final minutes (a finished session with a written summary) that are not
           private (a session tagged ``privado``, ``privada`` or ``private``);
         * a published work-session summary or procedure: the scope it was published with (sphere and project).
 
@@ -495,7 +530,7 @@ class KnowledgePublisher:
                 raise KnowledgeError("not_final", "These minutes are not final: nothing is asked about them.", 409)
             if found["private"]:
                 raise KnowledgeError("private", "This meeting is marked private: nothing is asked about it.", 403)
-            return make_scope("personal")
+            return found["scope"]
         if uri.startswith(prefix + "digest/session-") or uri.startswith(prefix + "procedure/procedure-"):
             with self._lock:
                 rows = read_export(self.export_path)
@@ -506,8 +541,21 @@ class KnowledgePublisher:
             raise KnowledgeError("not_published", "Only a published summary or procedure has a scope to ask in.", 404)
         raise KnowledgeError("bad_uri", "uri must name Talos's own minutes, summary or procedure.")
 
+    def _scope_of(self, session_id: str) -> dict:
+        """The scope a session's minutes are filed under (read-only); the personal sphere when it cannot be read."""
+        database = self.audio_dir / AUDIO_DB_NAME if self.audio_dir else None
+        row = None
+        if database is not None and database.is_file():
+            try:
+                with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as db:
+                    db.execute("PRAGMA query_only=ON")
+                    row = db.execute(f"SELECT {_scope_columns(db)} FROM sessions AS s WHERE s.id = ?", (session_id,)).fetchone()
+            except sqlite3.Error:
+                row = None
+        return session_scope(*row) if row else make_scope("personal")
+
     def _minutes_row(self, session_id: str) -> Optional[dict]:
-        """``{"private": bool}`` for a session whose minutes are final, read-only; ``None`` otherwise."""
+        """``{"private": bool, "scope": dict}`` for a session whose minutes are final, read-only; ``None`` otherwise."""
         database = self.audio_dir / AUDIO_DB_NAME if self.audio_dir else None
         if database is None or not database.is_file():
             return None
@@ -515,14 +563,14 @@ class KnowledgePublisher:
             with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as db:
                 db.execute("PRAGMA query_only=ON")
                 row = db.execute(
-                    "SELECT s.tags FROM minutes AS m JOIN sessions AS s ON s.id = m.session_id WHERE s.id = ?"
+                    f"SELECT s.tags, {_scope_columns(db)} FROM minutes AS m JOIN sessions AS s ON s.id = m.session_id WHERE s.id = ?"
                     " AND s.status = 'done' AND s.ended_at IS NOT NULL"
                     " AND length(trim(m.summary, char(9, 10, 13, 32))) > 0", (session_id,)).fetchone()
         except sqlite3.Error as exc:
             raise KnowledgeError("audio_unreadable", f"The audio database cannot be read: {type(exc).__name__}.", 503) from None
         if row is None:
             return None
-        return {"private": is_private_tags(row[0])}
+        return {"private": is_private_tags(row[0]), "scope": session_scope(row[1], row[2])}
 
     # -- publish / unpublish
     def publish(self, row: dict) -> dict:
@@ -642,8 +690,9 @@ class KnowledgePublisher:
                 db.execute("PRAGMA query_only=ON")
                 rows = db.execute(
                     "SELECT m.session_id, s.title, s.started_at, s.ended_at, m.created_at, m.summary, m.decisions,"
-                    " m.open_questions " + ELIGIBLE_MINUTES + " AND m.created_at >= ? ORDER BY m.created_at", (since,)).fetchall()
-            for session_id, title, start, end, recorded, summary, decisions, questions in rows:
+                    f" m.open_questions, {_scope_columns(db)} " + ELIGIBLE_MINUTES + " AND m.created_at >= ? ORDER BY m.created_at",
+                    (since,)).fetchall()
+            for session_id, title, start, end, recorded, summary, decisions, questions, sphere, project in rows:
                 counts["seen"] += 1
                 try:
                     if not ID_RE.fullmatch(str(session_id)):
@@ -652,7 +701,7 @@ class KnowledgePublisher:
                     if datetime.fromisoformat(end_iso) <= datetime.fromisoformat(start_iso):
                         raise ValueError
                     item = mopple_item(session_id, "meeting_minutes", (title or "").strip() or "Meeting minutes",
-                                       minutes_text(summary, decisions, questions), make_scope("personal"),
+                                       minutes_text(summary, decisions, questions), session_scope(sphere, project),
                                        start_iso, end_iso, utc_iso(recorded))
                 except (KnowledgeError, ValueError, TypeError):
                     counts["refused"] += 1

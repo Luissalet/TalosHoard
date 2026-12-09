@@ -122,12 +122,17 @@ def test_final_minutes_are_asked_about_in_the_personal_scope_whatever_the_page_s
     assert [item["uri"] for item in body["items"]] == ["hoard://links/link/7"]     # not Talos, not the work sphere
 
 
-def test_private_or_unfinished_minutes_ask_nothing(runtime):
-    for uri, status in (("hoard://talos/digest/meeting-m-private", 403), ("hoard://talos/digest/meeting-m-open", 409),
-                        (None, 400), ("hoard://links/link/7", 400)):
+def test_private_or_unfinished_minutes_are_declined_and_ask_nothing(runtime):
+    # refused on purpose: HTTP 200 {reason: "declined"} so the panel stays silent (no «no responde», no Retry)
+    for uri, detail in (("hoard://talos/digest/meeting-m-private", "private"), ("hoard://talos/digest/meeting-m-open", "not_final"),
+                        ("hoard://talos/digest/meeting-nobody", "not_final"), ("hoard://talos/procedure/procedure-nope", "not_published")):
+        body = runtime.get("/api/family/related", params={"uri": uri, "title": "Example planning"})
+        assert body.status_code == 200, uri
+        assert (body.json()["ok"], body.json()["reason"], body.json()["detail"]) == (False, "declined", detail), uri
+    # a malformed request is still an error
+    for uri in (None, "hoard://links/link/7"):
         params = {"title": "Example planning", **({"uri": uri} if uri else {})}
-        answer = runtime.get("/api/family/related", params=params)
-        assert answer.status_code == status, uri
+        assert runtime.get("/api/family/related", params=params).status_code == 400, uri
     assert runtime.asked == []
 
 
@@ -147,6 +152,7 @@ def test_a_published_procedure_is_asked_about_in_its_own_scope(runtime):
 def test_the_minutes_view_mounts_the_element_with_the_minutes_uri_and_privacy():
     source = (ROOT / "ui" / "funes_hoard" / "audio_ui" / "client" / "src" / "components" / "FamilyRelated.jsx").read_text(encoding="utf-8")
     assert "hoard://talos/digest/meeting-${session.id}" in source and 'data-private={isPrivate ? "" : undefined}' in source
+    assert "item-title={session.title" in source and "private-label={PRIVATE_LABEL}" in source and "key=" not in source
     assert '"privado", "privada", "private"' in source and "|| !!generating" in source
     assert "minutes.summary" in source and "open_questions" in source and "action_items" not in source and "participants" not in source
     assert "scope=" not in source                                    # the server decides the scope
@@ -160,7 +166,8 @@ def test_the_procedure_view_asks_only_about_a_published_procedure_by_its_title(r
     script = runtime.get("/static/analysis.js").text
     start = script.index("function relatedFor(entry)")
     helper = script[start:script.index("return related;", start)]
-    assert "setAttribute('uri', entry.uri)" in helper and "setAttribute('title', entry.title)" in helper
+    assert "setAttribute('uri', entry.uri)" in helper and "setAttribute('item-title', entry.title)" in helper
+    assert "setAttribute('title'" not in helper
     assert "text-from" not in helper and "scope" not in helper and "innerHTML" not in script
     publish = script[script.index("async function renderProcedurePublish()"):]
     assert publish.index("box.append(relatedFor(entry))") < publish.index("const off = status.publish === 'off'")

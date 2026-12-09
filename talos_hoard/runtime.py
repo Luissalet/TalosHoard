@@ -145,7 +145,7 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
     knowledge = None
     if product == "talos":
         from .knowledge import TOOLS as KNOWLEDGE_TOOLS, TOOL_NAMES as KNOWLEDGE_NAMES
-        from .knowledge import KnowledgeError, KnowledgePublisher, default_id, export_dir_for, make_scope, utc_iso
+        from .knowledge import DECLINED_CODES, KnowledgeError, KnowledgePublisher, default_id, export_dir_for, make_scope, utc_iso
 
         audio_dir = modules["audio"].data_dir
         knowledge = KnowledgePublisher(data_dir, export_dir_for(data_dir, audio_dir), audio_dir=audio_dir,
@@ -464,13 +464,21 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
         # «Related across the family» for the minutes (and published procedures) on screen. The scope is always the
         # one Talos files that item under, decided here from its uri: the page's own `scope` is ignored, minutes that
         # are not final or are tagged private are refused, and Talos's own items are left out of the answer.
+        related = knowledge.client.related()
+
         def related_scope(request):
             try:
                 return knowledge.related_scope(request.query_params.get("uri"))
             except KnowledgeError as exc:
+                if exc.code in DECLINED_CODES:  # refused on purpose: the panel stays silent (no «no responde», no Retry)
+                    raise related.Declined(exc.code) from None
                 raise HTTPException(exc.status, detail={"error": exc.code, "message": exc.message}) from None
 
-        knowledge.client.related().install_fastapi(app, scope=related_scope, exclude_app=product)
+        related.install_fastapi(app, scope=related_scope, exclude_app=product)
+        # «Enlaces de la familia»: hoard:// URIs written in the minutes and the procedures open the exact place in the app
+        # that owns them (resolve, describe and open relayed with Talos's token; the page's script at
+        # /api/family/uri-links.js). The same private package, so Talos speaks as `talos`.
+        knowledge.client.open_links().install_fastapi(app)
 
     app.mount("/static", StaticFiles(directory=root / "web"), name="static")
 

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { useTurnRefresh } from "../copilot.js";
 import { fmtClock, fmtDateTime, SPEAKER_LABEL } from "../format.js";
+import FamilyLinks from "./FamilyLinks.jsx";
 
 const OWNER_LABEL = { yo: "Yo", otros: "Otros" };
 const WHEN_FORMAT = { day: "numeric", month: "short", year: "numeric" };
@@ -24,7 +25,10 @@ const KNOWLEDGE = {
   refused: { text: "La memoria central rechazó el acta.", chip: "Rechazada", cls: "chip-danger" },
 };
 
-/** Whether the final minutes left for Talos's central memory. Hidden when Talos does not answer (standalone use). */
+export const SPHERE_LABEL = { personal: "Personal", work: "Trabajo", freelance: "Autónomo" };
+
+/** Whether the final minutes left for Talos's central memory, and in which sphere and project. Hidden when Talos does
+ * not answer (standalone use). */
 function KnowledgeState({ sessionId, minutesAt }) {
   const [state, setState] = useState(null);
   useEffect(() => {
@@ -34,17 +38,23 @@ function KnowledgeState({ sessionId, minutesAt }) {
   }, [sessionId, minutesAt]);
   const info = state && KNOWLEDGE[state.state];
   if (!info) return null;
+  const scope = state.scope;
+  const where = scope ? `${SPHERE_LABEL[scope.sphere] || scope.sphere}${scope.project ? ` · ${scope.project}` : ""}` : "";
+  // Mopple's importer still files every set of minutes it reads under the personal sphere
+  const importerPersonal = state.reason === "importer_files_personal";
   return (
     <p className="help flex flex-wrap items-center gap-2" role="status" data-knowledge-state={state.state}>
       <span className={`chip ${info.cls}`}>{info.chip}</span>
-      <span>{info.text}{state.reason ? ` (${state.reason})` : ""}</span>
+      <span>{info.text}{state.reason && !importerPersonal ? ` (${state.reason})` : ""}</span>
+      {where && <span className="chip chip-tag" data-knowledge-scope={scope.sphere}>{`Esfera: ${where}`}</span>}
+      {importerPersonal && <span>Ojo: el importador de la memoria central aún archiva las actas en la esfera personal; con «Envío inmediato» va a la suya.</span>}
       {state.state === "off" && <a href="/static/knowledge.html" className="underline">Abrir Memoria central</a>}
     </p>
   );
 }
 
 /** Meeting minutes of a finished session: summary, decisions, action items with evidence, open questions. */
-export default function Minutes({ sessionId, sessionDone, onSeek, notify, onState }) {
+export default function Minutes({ sessionId, sessionDone, onSeek, notify, onState, linksOff = false }) {
   const [state, setState] = useState(null);
   const [busy, setBusy] = useState(false);
   const timer = useRef(null);
@@ -121,7 +131,10 @@ export default function Minutes({ sessionId, sessionDone, onSeek, notify, onStat
         </p>
       )}
       {minutes && (
-        <div className="grid gap-4 text-[14px]">
+        // «Enlaces de la familia»: hoard:// URIs written in the minutes become links to their place (not for a private
+        // session); the block is created again whenever the minutes change.
+        <FamilyLinks version={`${minutes.created_at}|${minutes.summary}|${JSON.stringify([minutes.decisions, minutes.open_questions, minutes.action_items])}`}
+          off={linksOff} lang="es" className="grid gap-4 text-[14px]">
           <div>
             <h3 className="label">Resumen</h3>
             <ul className="list-disc pl-5">{minutes.summary.split("\n").filter(Boolean).map((line, i) => <li key={i}>{line}</li>)}</ul>
@@ -169,7 +182,7 @@ export default function Minutes({ sessionId, sessionDone, onSeek, notify, onStat
           )}
           <p className="help">Escrita por {minutes.model || "el modelo local"} el {fmtDateTime(minutes.created_at)}. Cada compromiso lleva la cita literal de la transcripción: compruébala antes de fiarte.</p>
           <KnowledgeState sessionId={sessionId} minutesAt={minutes.created_at} />
-        </div>
+        </FamilyLinks>
       )}
     </section>
   );

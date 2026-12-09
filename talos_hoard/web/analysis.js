@@ -174,7 +174,7 @@ function relatedFor(entry) {
   if (!relatedScript && !customElements.get('hoard-related')) relatedScript = import('/api/family/related.js').catch(() => { relatedScript = null; });
   const related = document.createElement('hoard-related');
   related.setAttribute('uri', entry.uri);
-  related.setAttribute('title', entry.title);
+  related.setAttribute('item-title', entry.title);
   related.setAttribute('lang', lang);
   related.setAttribute('limit', '6');
   related.className = 'k-related';
@@ -284,5 +284,12 @@ $('#load-meeting').onclick = loadMeeting;
 $('#session').onchange = loadMeeting;
 $('#load-procedure').onclick = loadProcedure;
 $('#lang').onchange = (e) => { lang = e.target.value; try { localStorage.setItem('talos-lang', lang); } catch { /* private mode */ } applyLang(); if (last.meeting) exportLinks(last.meeting.session_id); };
+// «Enlaces de la familia»: a hoard://<app>/<type>/<id> in a proposed procedure becomes a link «app · título» that opens
+// the exact place in its app (the shared script; resolve, describe and open through Talos's /api/family/open). It watches
+// #procedure once, so every render is linked again; the language is the page's own (<html lang>).
+import('/api/family/uri-links.js').then((module) => {
+  const links = module.hoardLinks || window.hoardLinks;
+  if (links && $('#procedure')) links.enhance($('#procedure'));
+}).catch(() => {});
 applyLang();
 await loadSessions();

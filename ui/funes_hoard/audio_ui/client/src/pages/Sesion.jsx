@@ -4,8 +4,9 @@ import { useEditorSnapshot, useTurnRefresh } from "../copilot.js";
 import { changedFields } from "../copilot-context.js";
 import { useApp } from "../App.jsx";
 import Chapters, { useChapters } from "../components/Chapters.jsx";
-import MinutesRelated from "../components/FamilyRelated.jsx";
-import Minutes from "../components/Minutes.jsx";
+import MinutesRelated, { isPrivateSession } from "../components/FamilyRelated.jsx";
+import { FamilyLinksOf } from "../components/FamilyLinks.jsx";
+import Minutes, { SPHERE_LABEL } from "../components/Minutes.jsx";
 import Player from "../components/Player.jsx";
 import Transcript from "../components/Transcript.jsx";
 import { Confirm, PageHeader, StatusChip } from "../components/ui.jsx";
@@ -49,6 +50,7 @@ export default function Sesion() {
   useTurnRefresh(() => { load(); });
   const titleDraft = useRef(null);
   const notesDraft = useRef(null);
+  const projectDraft = useRef(null);
   useEditorSnapshot(() => {
     if (!session) return null;
     const fields = changedFields(
@@ -117,7 +119,7 @@ export default function Sesion() {
           {session.status === "done" && <Player sessionId={id} duration={session.duration_s} seekTo={seek} onTime={setTime} chapters={chaptersState && chaptersState.chapters} />}
           {session.status === "processing" && <div className="banner banner-processing">Transcribiendo la sesión completa… el texto provisional se sustituirá al terminar.</div>}
           <Chapters sessionId={id} state={chaptersState} setState={setChaptersState} onSeek={(t) => setSeek({ t })} notify={notify} time={time} />
-          <Minutes sessionId={id} sessionDone={session.status === "done"} onSeek={(t) => setSeek({ t })} notify={notify} onState={setMinutesState} />
+          <Minutes sessionId={id} sessionDone={session.status === "done"} onSeek={(t) => setSeek({ t })} notify={notify} onState={setMinutesState} linksOff={isPrivateSession(session)} />
           <section className="panel-white">
             <div className="mb-2 flex items-center justify-between">
               <h2 className="text-[17px] font-semibold">Transcripción</h2>
@@ -134,6 +136,17 @@ export default function Sesion() {
           <section className="panel">
             <label className="label" htmlFor="notes">Notas</label>
             <Editable as="textarea" id="notes" value={session.notes} draftRef={notesDraft} onCommit={(v) => save({ notes: v }, "Notas guardadas.")} placeholder="Acuerdos, tareas, contexto… se guarda al salir del campo." maxLength={20000} />
+            <FamilyLinksOf text={session.notes} label="Enlaces de las notas" lang="es" off={isPrivateSession(session)} />
+          </section>
+          <section className="panel" aria-labelledby="scope-title" data-session-scope="">
+            <div className="label" id="scope-title">Memoria de la familia</div>
+            <p className="help mb-2">Dónde se archiva el acta en la memoria central. Si no lo cambias, en la esfera personal, como siempre.</p>
+            <label className="label" htmlFor="session-sphere">Esfera</label>
+            <select id="session-sphere" className="field field-sm" value={session.sphere || "personal"} onChange={(e) => save({ sphere: e.target.value }, "Esfera guardada.")}>
+              {Object.entries(SPHERE_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+            <label className="label mt-2" htmlFor="session-project">Proyecto (opcional)</label>
+            <Editable id="session-project" className="field field-sm" value={session.project || ""} draftRef={projectDraft} onCommit={(v) => save({ project: v.trim() }, v.trim() ? "Proyecto guardado." : "Proyecto quitado.")} placeholder="Sin proyecto" maxLength={120} />
           </section>
           <section className="panel">
             <div className="label">Etiquetas</div>

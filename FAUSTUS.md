@@ -60,3 +60,9 @@ El servidor fusionado se puede enmarcar dentro del App Dock de Faustus: una nave
 ## Abrir por URI
 
 `faustus-plugin.json` → `x-family.open` (3 patrones): `digest/meeting-<sesión>` → `/audio/#/sesiones/<sesión>` (el módulo de audio cuelga de `/audio/`; si está apagado, esa página lo dice); `digest/session-<id>` → `/static/knowledge.html?entry=project_session:<id>` y `procedure/procedure-<id>` → `/static/knowledge.html?entry=procedure:<id>` (`knowledge.js` marca esa entrada en «Lo publicado»; el texto sigue sin mostrarse). Las URI de origen (`audio-session`, `work-session`, `procedure-draft`) no abren nada concreto. Pruebas: `tests/test_open_uri.py` (usa el resolvedor real del Hub si su repo está al lado).
+
+## Enlaces de la familia y esfera de las actas
+
+- `knowledge.client.open_links().install_fastapi(app)` (paquete privado, habla como `talos`): `/api/family/open`, `/describe`, `/api/family/uri-links.js`. Enlazado en el acta y las notas de una sesión (no privada) y en `#procedure` de la página de análisis.
+- Relacionado: `private`, `not_final` y `not_published` se rechazan con `fam_related.Declined` (HTTP 200, `declined`); el elemento usa `item-title` y `private-label`, sin remontar.
+- Sesiones: columnas `sphere` (`personal` por defecto) y `project` (`''`), migración 6; `PATCH /audio/api/sessions/<id> {sphere, project}`; `sync_minutes`, `related_scope` y `minutes_state` (campo `scope`, `reason: importer_files_personal`) las leen. Pendiente fuera de Talos: el importador de Mopple (`mopple_hoard/migrate/talos.py`, `_minutes`) aún fija la esfera personal.

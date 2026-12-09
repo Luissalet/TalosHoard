@@ -441,7 +441,7 @@ def test_runtime_minutes_route_and_status_list(tmp_path, monkeypatch):
         assert c.get("/api/knowledge/minutes/m-new").json()["state"] == "off"
         assert c.get("/api/knowledge/minutes/nothing").json() == {
             "session_id": "nothing", "uri": "hoard://talos/digest/meeting-nothing", "publish": "off", "final": False,
-            "state": "not_final", "reason": ""}
+            "state": "not_final", "reason": "", "scope": None}
         assert c.get("/api/knowledge/minutes/bad%20id").status_code == 400
         c.put("/api/knowledge/settings", json={"publish": "file"})
         assert c.get("/api/knowledge/minutes/m-new").json()["state"] == "importer"
