@@ -5,6 +5,8 @@ import { changedFields } from "../copilot-context";
 import { api, errorMessage, type RecallContradiction, type RecallItem, type RecallResponse, type SourceHealthItem, type SourceItem } from "../api";
 import { STRINGS, type Lang } from "../i18n";
 import { Badge, EmptyState } from "./Common";
+import { RecallCasePanel } from "./RecallCasePanel";
+import type { RecallCase } from "../api";
 
 type Strings = (typeof STRINGS)[Lang];
 
@@ -46,6 +48,8 @@ function RecallItemsList({ result, lang, t }: { result: RecallResponse | null; l
       {result.items.map((item, i) => (
         <div
           key={`${item.source}-${item.citation}-${i}`}
+          id={"recall-result-" + i}
+          tabIndex={-1}
           title={item.discard_reason}
           style={{
             opacity: item.status ? 0.55 : 1,
@@ -196,47 +200,55 @@ export function RecallTimelineView({ lang }: { lang: Lang }) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [includeDropped, setIncludeDropped] = useState(false);
+  const [savedRange, setSavedRange] = useState<RecallCase | null>(null);
+  const request = useRef(0);
+
+  const loadCase = useCallback((saved: RecallCase) => {
+    setQuery(saved.query);
+    setAt(saved.at ?? "");
+    setWindowMinutes(saved.window_minutes);
+    setIncludeDropped(saved.include_dropped);
+    setSavedRange(saved);
+  }, []);
 
   // What produced the list on screen, so an assistant turn re-runs that and not whatever is half typed.
   const shown = useRef<{ search: string | null }>({ search: null });
 
-  const runRecall = useCallback(() => {
-    shown.current.search = null;
+  const fetchRecall = useCallback((search: string, range?: RecallCase | null) => {
+    const current = ++request.current;
+    const include_dropped = includeDropped ? "true" : undefined;
+    shown.current.search = search || null;
     setLoading(true);
     setError(null);
-    api
-      .recall({ at: at || undefined, window: windowMinutes, include_dropped: includeDropped ? "true" : undefined })
-      .then(setResult)
-      .catch((err) => setError(errorMessage(err)))
-      .finally(() => setLoading(false));
+    const response = search
+      ? api.recallSearch(search, { since: range?.since, until: range?.until, include_dropped })
+      : api.recall({ at: at || undefined, window: windowMinutes, include_dropped });
+    response.then(value => {
+      if (current === request.current) setResult(value);
+    }).catch(error => {
+      if (current === request.current) setError(errorMessage(error));
+    }).finally(() => {
+      if (current === request.current) setLoading(false);
+    });
   }, [at, windowMinutes, includeDropped]);
 
-  useEffect(runRecall, [runRecall]);
+  const runRecall = () => {
+    setSavedRange(null);
+    fetchRecall("");
+  };
 
-  useTurnRefresh(() => {
-    const q = shown.current.search;
-    (q
-      ? api.recallSearch(q, { include_dropped: includeDropped ? "true" : undefined })
-      : api.recall({ at: at || undefined, window: windowMinutes, include_dropped: includeDropped ? "true" : undefined })
-    )
-      .then(setResult)
-      .catch(() => {});
-  });
+  useEffect(() => {
+    fetchRecall(savedRange?.query || "", savedRange);
+  }, [fetchRecall, savedRange]);
+
+  useTurnRefresh(() => fetchRecall(shown.current.search || "", savedRange));
   useEditorSnapshot(() => {
     const fields = changedFields({ at: "", window_minutes: 15, query: "", include_dropped: false }, { at, window_minutes: windowMinutes, query, include_dropped: includeDropped });
     return { kind: "recall-form", object_id: null, dirty: Object.keys(fields).length > 0, fields };
   });
 
   const runSearch = () => {
-    if (!query.trim()) return runRecall();
-    shown.current.search = query.trim();
-    setLoading(true);
-    setError(null);
-    api
-      .recallSearch(query.trim(), { include_dropped: includeDropped ? "true" : undefined })
-      .then(setResult)
-      .catch((err) => setError(errorMessage(err)))
-      .finally(() => setLoading(false));
+    fetchRecall(query.trim());
   };
 
   return (
@@ -249,7 +261,7 @@ export function RecallTimelineView({ lang }: { lang: Lang }) {
             {t.recall_at}{" "}
             <input type="text" placeholder="16:00 / ayer / -2h" value={at} onChange={(e) => setAt(e.target.value)} style={{ width: 140 }} />
           </label>
-          <button className="btn btn-ghost" onClick={() => setAt("")}>
+          <button className="btn btn-ghost" onClick={() => { setSavedRange(null); setAt(""); }}>
             {t.recall_now}
           </button>
           <label style={{ fontSize: 13, color: "var(--text-muted)" }}>
@@ -276,7 +288,7 @@ export function RecallTimelineView({ lang }: { lang: Lang }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && runSearch()}
-            style={{ flex: 1 }}
+            style={{ flex: 1, minWidth: 0 }}
           />
           <button className="btn btn-primary" onClick={runSearch}>
             <SearchIcon size={14} /> {t.recall_search_button}
@@ -295,7 +307,14 @@ export function RecallTimelineView({ lang }: { lang: Lang }) {
       </div>
 
       {error && <EmptyState title={t.load_error} body={error} />}
-      {!error && loading && !result && null}
+      <RecallCasePanel
+        lang={lang}
+        result={result}
+        includeDropped={includeDropped}
+        busy={loading || Boolean(error)}
+        onOpen={loadCase}
+      />
+      {loading && <p role="status">{lang === "es" ? "Buscando…" : "Searching…"}</p>}
       {!error && result?.contradictions && <ContradictionsNote items={result.contradictions} lang={lang} t={t} />}
       {!error && <RecallItemsList result={result} lang={lang} t={t} />}
 

@@ -30,6 +30,12 @@
 - Incógnitas explícitas: intención no visible, estados no observados, clics sin elemento, huecos, pegados no vistos.
 - Es solo un borrador: no ejecuta nada en el ordenador observado.
 
+## Investigaciones de Recuerdo
+
+En Actividad → Recuerdo se guarda una consulta o intervalo con un nombre, notas y referencias de evidencia. Al abrir la investigación por su dirección, Talos repite la búsqueda con el intervalo guardado. Las evidencias fuera de los resultados aparecen con su cita.
+
+Faustus puede listar, guardar y quitar investigaciones con `recall_cases`, `recall_case_save` y `recall_case_delete`. `recall_case_save` acepta el identificador de una investigación para editarla. La dirección directa usa `/activity/#/timeline/<id>`. La interfaz usa `GET` y `POST /activity/api/recall/cases` y `DELETE /activity/api/recall/cases/<id>`.
+
 ## Relacionado en la familia
 - En la página de una sesión de Audio con acta final, la columna lateral (debajo de Etiquetas; al final de la página en móvil) muestra lo que las otras aplicaciones de la familia saben de esa reunión, agrupado por aplicación y con enlace al sitio exacto. En **Reuniones y procedimientos**, un procedimiento ya publicado muestra lo mismo debajo de su estado.
 - Del acta solo se lee lo que Talos publicaría de ella (resumen, decisiones y preguntas abiertas; nunca acciones, participantes ni transcripción) y de ahí solo salen el título y unas pocas palabras distintivas. Del procedimiento solo sale su título; un borrador sin publicar no pregunta nada.

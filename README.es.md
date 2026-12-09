@@ -52,6 +52,7 @@ Abrir por URI: el manifiesto declara `x-family.open`, así que el hub abre un ac
 
 **Recuerdo entre módulos**
 - El recuerdo consulta pantalla, portapapeles y audio a la vez dentro de este proceso.
+- En **Actividad → Recuerdo**, guarda una búsqueda o intervalo como investigación con nombre, notas y evidencias fijadas. Ábrela desde la lista o su dirección directa para repetir la consulta y saltar a un resultado fijado.
 
 ## Cómo se ejecuta
 

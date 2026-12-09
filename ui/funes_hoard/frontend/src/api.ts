@@ -214,6 +214,25 @@ export interface RecallItem {
   kept_citation?: string;
 }
 
+export type RecallPin = Pick<RecallItem, "source" | "citation" | "time" | "ref">;
+
+export interface RecallCaseInput {
+  name: string;
+  note: string;
+  query: string;
+  at?: string;
+  since?: string;
+  until?: string;
+  window_minutes: number;
+  include_dropped: boolean;
+  pins: RecallPin[];
+}
+
+export interface RecallCase extends RecallCaseInput {
+  id: string;
+  updated_at: number;
+}
+
 export interface RecallContradiction {
   kept: { citation: string; time: string | null; source: string; text: string };
   dropped: { citation: string; time: string | null; source: string; text: string };
@@ -393,6 +412,11 @@ export const api = {
     req<RecallResponse>("GET", `/activity/api/recall${qs(params)}`),
   recallSearch: (query: string, params: { since?: string; until?: string; sources?: string; limit_per_source?: number; include_dropped?: string }) =>
     req<RecallResponse>("GET", `/activity/api/recall/search${qs({ query, ...params })}`),
+  recallCases: () => req<{ items: RecallCase[] }>("GET", "/activity/api/recall/cases"),
+  saveRecallCase: (body: RecallCaseInput & { id?: string }) =>
+    req<RecallCase>("POST", "/activity/api/recall/cases", body),
+  deleteRecallCase: (id: string) =>
+    req<{ id: string }>("DELETE", "/activity/api/recall/cases/" + encodeURIComponent(id)),
   sources: () => req<{ items: SourceItem[] }>("GET", "/activity/api/sources"),
   updateSource: (id: string, patch: Partial<Pick<SourceItem, "base_url" | "enabled" | "name" | "token_path">>) =>
     req<SourceItem>("PUT", `/activity/api/sources/${encodeURIComponent(id)}`, patch),

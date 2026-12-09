@@ -112,6 +112,12 @@ CREATE TABLE IF NOT EXISTS day_narratives (
     generated_at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_day_narratives_start ON day_narratives(day_start_ts);
+
+CREATE TABLE IF NOT EXISTS recall_cases (
+    id TEXT PRIMARY KEY,
+    body TEXT NOT NULL,
+    updated_at REAL NOT NULL
+);
 """
 
 DEFAULT_META = {

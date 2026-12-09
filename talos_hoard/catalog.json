@@ -4247,6 +4247,154 @@
     "module": "activity"
   },
   {
+    "name": "recall_cases",
+    "description": "List saved investigations with notes, time bounds and pinned recall citations / lista los casos guardados.",
+    "inputSchema": {
+      "properties": {},
+      "title": "recall_casesArguments",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "module": "activity"
+  },
+  {
+    "name": "recall_case_save",
+    "description": "Save an investigation, or replace its details by ID / guarda una investigaci?n del recuerdo.\n\nFor a time window use the at and window_minutes from recall. For a search use query, since and until from\nrecall_search. The returned ID opens the investigation at /activity/#/timeline/<id>.\n",
+    "inputSchema": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "note": {
+          "default": "",
+          "title": "Note",
+          "type": "string"
+        },
+        "query": {
+          "default": "",
+          "title": "Query",
+          "type": "string"
+        },
+        "at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "At"
+        },
+        "since": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Since"
+        },
+        "until": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Until"
+        },
+        "window_minutes": {
+          "default": 15,
+          "title": "Window Minutes",
+          "type": "number"
+        },
+        "include_dropped": {
+          "default": false,
+          "title": "Include Dropped",
+          "type": "boolean"
+        },
+        "pins": {
+          "anyOf": [
+            {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Evidence from recall: source, citation, optional time and ref.",
+          "title": "Pins"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "recall_case_saveArguments",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "module": "activity"
+  },
+  {
+    "name": "recall_case_delete",
+    "description": "Delete an investigation by ID while keeping the source records / quita un caso guardado.",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "recall_case_deleteArguments",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "module": "activity"
+  },
+  {
     "name": "sources_status",
     "description": "Whether Argus, Echo and Scribe are reachable for recall / si las fuentes están disponibles.\nHealth of every federated source (id, name, base_url, enabled, `ok` and\na short `reason` when not). Call this when recall/recall_search reports\na source unavailable and the user asks why, or before relying on a\nspecific source.\nKeywords: sources status, is argus running, is echo running, is scribe running, estado de las fuentes, está encendido argus, está encendido echo, está encendido scribe.\n",
     "inputSchema": {

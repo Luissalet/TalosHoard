@@ -1,0 +1,51 @@
+.recall-cases {
+  border-block: 1px solid var(--border);
+  margin-block: 16px;
+  padding-block: 12px;
+}
+
+.recall-cases h3 {
+  margin: 0 0 6px;
+}
+
+.recall-case-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.recall-case-list li,
+.recall-case-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+.recall-case-list a[aria-current] {
+  font-weight: 700;
+}
+
+.recall-case-editor {
+  display: grid;
+  gap: 10px;
+  max-width: 64ch;
+  margin-block: 10px;
+}
+
+.recall-case-editor label {
+  display: grid;
+  gap: 4px;
+}
+
+.recall-case-editor textarea,
+.recall-case-actions select {
+  max-width: 100%;
+}
+
+[id^="recall-result-"]:focus {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}

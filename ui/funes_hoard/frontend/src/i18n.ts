@@ -434,7 +434,7 @@ export const STRINGS = {
     export_to: "Hasta",
     export_hint: "El CSV tiene una fila por tramo con fechas y horas locales, para una hoja de cálculo o una app de análisis de datos. Deja las fechas vacías para exportarlo todo.",
     technical_details: "Detalles técnicos",
-    nav_timeline: "Recall",
+    nav_timeline: "Recuerdo",
     recall_title: "¿Qué estaba haciendo?",
     recall_subtitle: "El historial de Funes combinado con pantalla, portapapeles y audio, cuando esas apps están en marcha.",
     recall_at: "A las",

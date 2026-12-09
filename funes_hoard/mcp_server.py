@@ -358,6 +358,42 @@ def recall_search(
 
 
 @mcp.tool(annotations=_READ)
+def recall_cases() -> dict:
+    """List saved investigations with notes, time bounds and pinned recall citations / lista los casos guardados."""
+    return _post("/api/agent/recall_cases", {})
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False))
+def recall_case_save(
+    name: str,
+    id: str | None = None,
+    note: str = "",
+    query: str = "",
+    at: str | None = None,
+    since: str | None = None,
+    until: str | None = None,
+    window_minutes: float = 15,
+    include_dropped: bool = False,
+    pins: Annotated[list[dict] | None, Field(description="Evidence from recall: source, citation, optional time and ref.")] = None,
+) -> dict:
+    """Save an investigation, or replace its details by ID / guarda una investigaci?n del recuerdo.
+
+    For a time window use the at and window_minutes from recall. For a search use query, since and until from
+    recall_search. The returned ID opens the investigation at /activity/#/timeline/<id>.
+    """
+    return _post("/api/agent/recall_case_save", {
+        "name": name, "id": id, "note": note, "query": query, "at": at, "since": since, "until": until,
+        "window_minutes": window_minutes, "include_dropped": include_dropped, "pins": pins or [],
+    })
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False))
+def recall_case_delete(id: str) -> dict:
+    """Delete an investigation by ID while keeping the source records / quita un caso guardado."""
+    return _post("/api/agent/recall_case_delete", {"id": id})
+
+
+@mcp.tool(annotations=_READ)
 def sources_status() -> dict:
     """Whether Argus, Echo and Scribe are reachable for recall / si las fuentes están disponibles.
     Health of every federated source (id, name, base_url, enabled, `ok` and

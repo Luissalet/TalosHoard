@@ -40,6 +40,7 @@ from funes_hoard.jobs import JobManager
 from funes_hoard.recall import recall as run_recall
 from funes_hoard.recall import recall_search as run_recall_search
 from funes_hoard.recall import sources_status as run_sources_status
+from funes_hoard.recall_cases import RecallCaseId, RecallCaseSave, delete_case, list_cases, save_case
 from funes_hoard.recent_files import RecentFilesPoller, windows_recent_dir
 from funes_hoard.retention import delete_range, run_retention
 from funes_hoard.scheduler import BackgroundScheduler
@@ -264,7 +265,8 @@ class SourcePatchIn(BaseModel):
 AGENT_TOOLS = (
     "activity_now", "activity_where_was_i", "activity_project_resume", "activity_timeline", "activity_summary",
     "activity_search", "activity_recent_files", "activity_projects", "activity_pause",
-    "recall", "recall_search", "sources_status", "activity_agents_day", "activity_procedure_draft",
+    "recall", "recall_search", "recall_cases", "recall_case_save", "recall_case_delete",
+    "sources_status", "activity_agents_day", "activity_procedure_draft",
 )
 PRIVACY_MATCH_TYPES = ("app", "title_regex")
 CLASSIFY_MATCH_TYPES = ("app", "title_regex", "domain")
@@ -604,6 +606,24 @@ def create_app(
             _args(query=args.query, since=args.since, until=args.until, sources=args.sources, limit_per_source=args.limit_per_source, include_dropped=args.include_dropped),
             run_recall_search(db, sources_registry, args.query, args.since, args.until, args.sources, args.limit_per_source, include_dropped=args.include_dropped),
         )
+
+    @app.get("/api/recall/cases")
+    @app.post("/api/agent/recall_cases")
+    def recall_cases():
+        return list_cases(db)
+
+    @app.post("/api/recall/cases")
+    @app.post("/api/agent/recall_case_save")
+    def recall_case_save(args: RecallCaseSave):
+        return save_case(db, args)
+
+    @app.delete("/api/recall/cases/{case_id}")
+    def recall_case_remove(case_id: str):
+        return delete_case(db, case_id)
+
+    @app.post("/api/agent/recall_case_delete")
+    def recall_case_delete(args: RecallCaseId):
+        return recall_case_remove(args.id)
 
     @app.post("/api/agent/sources_status")
     async def agent_sources_status():
