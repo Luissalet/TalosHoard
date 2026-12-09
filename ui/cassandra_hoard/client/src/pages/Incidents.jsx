@@ -5,6 +5,51 @@ import { useApp } from "../App.jsx";
 import { Empty } from "../components/ui.jsx";
 import { STATE_COLORS, clock, duration, gb } from "../format.js";
 
+const TIMELINE = {
+  es: { title: "Cronología", loading: "Cargando cronología…", retry: "Reintentar", error: "No se ha podido cargar la cronología.",
+    opened: "Inicio", closed: "Cierre", correlated: "Servicio relacionado", gpu: "Memoria de GPU", log: "Registro",
+    action: "Acción", noTime: "Sin hora", source: "Ver origen" },
+  en: { title: "Timeline", loading: "Loading timeline…", retry: "Retry", error: "Could not load the timeline.",
+    opened: "Opened", closed: "Closed", correlated: "Related service", gpu: "GPU memory", log: "Log",
+    action: "Action", noTime: "No timestamp", source: "View source" },
+};
+
+function IncidentTimeline({ item, lang }) {
+  const copy = TIMELINE[lang] || TIMELINE.en;
+  const [rows, setRows] = useState(null);
+  const [error, setError] = useState(false);
+  const [shown, setShown] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!shown) return;
+    let live = true;
+    setError(false);
+    api.incident(item.id).then(result => { if (live) setRows(result.timeline || []); })
+      .catch(() => { if (live) setError(true); });
+    return () => { live = false; };
+  }, [shown, item.id, attempt]);
+
+  return <details onToggle={event => setShown(event.currentTarget.open)}>
+    <summary className="font-semibold">{copy.title}</summary>
+    {error ? <div role="status">{copy.error} <button type="button" className="btn" onClick={() => setAttempt(value => value + 1)}>{copy.retry}</button></div> :
+      !rows ? <p role="status">{copy.loading}</p> :
+      <ol className="mt-2 space-y-2 border-l pl-3">
+        {rows.map((event, index) => {
+          const destination = ["log", "gpu", "correlated", "action"].includes(event.kind) ? "incident-" + item.id + "-" + event.kind : null;
+          return <li key={index} className="break-words">
+            <span className="help num">{event.ts == null ? copy.noTime : clock(event.ts, lang)}</span>{" · "}
+            <strong>{copy[event.kind]}</strong>
+            {event.name && " · " + event.name}
+            {event.from && event.to && " · " + event.from + " → " + event.to}
+            {event.kind === "gpu" && " · GPU " + event.gpu + " · " + event.memory_pct + "%"}
+            {event.detail && <div className="mono" style={{ overflowWrap: "anywhere" }}>{event.detail}</div>}
+            {destination && <button type="button" className="btn" onClick={() => document.getElementById(destination)?.focus()}>{copy.source}</button>}
+          </li>;
+        })}
+      </ol>}
+  </details>;
+}
+
 function Context({ item, t, lang }) {
   const ctx = item.context || {};
   const proc = ctx.process;
@@ -15,6 +60,7 @@ function Context({ item, t, lang }) {
           <li key={i}>{sentence}</li>
         ))}
       </ul>
+      <IncidentTimeline item={item} lang={lang} />
       {!item.context_final && <div className="help">{t("context_pending")}</div>}
       {ctx.job && (
         <div>
@@ -31,7 +77,7 @@ function Context({ item, t, lang }) {
         </div>
       )}
       {ctx.correlated?.length > 0 && (
-        <div>
+        <div id={"incident-" + item.id + "-correlated"} tabIndex={-1}>
           <div className="label">{t("what_else")}</div>
           {ctx.correlated.map((c, i) => (
             <div key={i} className="num">
@@ -43,7 +89,7 @@ function Context({ item, t, lang }) {
         </div>
       )}
       {ctx.gpu?.length > 0 && (
-        <div>
+        <div id={"incident-" + item.id + "-gpu"} tabIndex={-1}>
           <div className="label">{t("gpu_before")}</div>
           {ctx.gpu.map((g) => (
             <div key={g.gpu} className="num">
@@ -62,7 +108,7 @@ function Context({ item, t, lang }) {
         </div>
       )}
       {ctx.log_tail?.length > 0 && (
-        <div>
+        <div id={"incident-" + item.id + "-log"} tabIndex={-1}>
           <div className="label">{t("log_tail")}</div>
           <pre className="mono overflow-x-auto rounded-md p-2" style={{ background: "var(--field)", whiteSpace: "pre-wrap" }}>
             {ctx.log_tail.map((l) => l.line).join("\n")}
@@ -70,7 +116,7 @@ function Context({ item, t, lang }) {
         </div>
       )}
       {item.actions?.length > 0 && (
-        <div>
+        <div id={"incident-" + item.id + "-action"} tabIndex={-1}>
           <div className="label">{t("actions")}</div>
           {item.actions.map((a, i) => (
             <div key={i} className="num">

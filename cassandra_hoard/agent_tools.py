@@ -12,6 +12,7 @@ from .audit import secrets_audit
 from .hoard_link import agentkit
 from .hoard_link.agentkit import Tool, ann as _ann
 from .incidents import explain
+from .incident_timeline import incident_timeline
 from .poller import OK_STATES
 from .services import Services
 from .sites import SITE_PREFIX
@@ -237,6 +238,7 @@ def run_why(services: Services, args: WhyArgs) -> dict:
     return {
         "service": service.id, "name": service.name, "state_now": state["state"],
         "incident": _brief_incident(services, item, now),
+        "timeline": incident_timeline(item),
         "explanation": explain(item, service.name, service.port, now),
         "bus_events_around": bus_around,
         "bus_observation": bus_observation,
@@ -248,7 +250,7 @@ def run_why(services: Services, args: WhyArgs) -> dict:
                      "Process start time does not establish service uptime.") if cause_unknown else None,
         },
         "process": ctx.get("process"),
-        "log_tail": [f"{clock(line['ts'])} {line['line'][:300]}" for line in (ctx.get("log_tail") or [])[-12:]],
+        "log_tail": [f"{clock(line.get('ts'))} {line['line'][:300]}" for line in (ctx.get("log_tail") or [])[-12:]],
         "context_final": item["context_final"],
     }
 
@@ -492,7 +494,7 @@ def run_sites_watch(services: Services, args: SitesWatchArgs) -> dict:
 TOOLS: list[Tool] = [
     Tool("svc_status", "Is it up? Live status of every local AI service and app / ¿Está caído? Estado actual de servicios\nOne service or all: state (up, degraded, foreign, down, never_seen), since when, latency, pid, uptime, open incident, restart policy. Includes machine boot time and GPUs now.\nSinónimos: estado, caído, funciona, arriba, abajo, servicio, puerto, Faustus, Ollama, llama-server, ComfyUI, hub, app.", StatusArgs, _ann(True), run_status),
     Tool("svc_incidents", "Incidents (service down, restarted) in a time window / Incidencias y caídas en un intervalo de tiempo\nFilter by since/until or at='04:00' ± window_min, by service, or only open ones. Each has the probable cause and what else changed. Also lists reboots and periods when Cassandra itself was not running.\nSinónimos: qué pasó, caídas, incidencias, anoche, a las 4, se paró todo, cortes, historial.", IncidentsArgs, _ann(True), run_incidents),
-    Tool("svc_why_down", "Why did a service stop? Latest incident explained with its cause / ¿Por qué se paró? Causa probable\nPlain sentences: when it fell, for how long, probable cause (reboot, sleep, several services at once, VRAM contention, Traceback in the log, process gone or hung), GPUs just before, last log lines, restart attempts.\nSinónimos: por qué, causa, motivo, se cayó, se paró, crash, error, explicación.", WhyArgs, _ann(True), run_why),
+    Tool("svc_why_down", "Why did a service stop? Latest incident explained with its cause / ¿Por qué se paró? Causa probable\nPlain sentences: when it fell, for how long, probable cause (reboot, sleep, several services at once, VRAM contention, Traceback in the log, process gone or hung), GPUs just before, last log lines, restart attempts, and an ordered timeline of the stored evidence.\nSinónimos: por qué, causa, motivo, se cayó, se paró, crash, error, explicación.", WhyArgs, _ann(True), run_why),
     Tool("logs_search", "Search the logs of every local service by words, service and time / Buscar en los logs por texto y hora\nLines tailed from each app's data/logs, the launcher's logs and configured files, with time and level (error, warning, info). Use at='04:00' to read what happened around a moment.\nSinónimos: logs, registros, trazas, error, traceback, buscar en logs, qué dijo, mensajes.", LogsArgs, _ann(True), run_logs),
     Tool("gpu_timeline", "GPU memory and load over time, peaks and which GPU is free now / Memoria de GPU en el tiempo, cuál está libre\nCompact series per GPU (mem % max/avg, util % max) from nvidia-smi samples, peak moments, current free memory and the freest GPU.\nSinónimos: GPU, VRAM, memoria de vídeo, tarjeta gráfica, libre, ocupada, carga, nvidia, picos.", GpuArgs, _ann(True), run_gpu),
     Tool("svc_history", "Up/down timeline of one service: state changes and uptime / Historial de estados de un servicio\nState at the start of the window, every change (state, pid restart, restart action) with its time, segments and uptime percentage.\nSinónimos: historial, cronología, cuándo estuvo caído, disponibilidad, uptime, cambios de estado.", HistoryArgs, _ann(True), run_history),

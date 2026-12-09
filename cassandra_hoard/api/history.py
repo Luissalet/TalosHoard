@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from .. import views
 from ..audit import secrets_audit
 from ..incidents import explain
+from ..incident_timeline import incident_timeline
 from ..times import iso
 from .deps import services
 from .status import _service, _window
@@ -40,6 +41,7 @@ def incident(request: Request, incident_id: int):
     service = svc.registry.get(item["service"])
     item["name"] = svc.name_of(item["service"])
     item["explanation"] = explain(item, item["name"], service.port if service else None, svc.clock())
+    item["timeline"] = incident_timeline(item)
     return item
 
 

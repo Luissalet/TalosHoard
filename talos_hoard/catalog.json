@@ -1324,7 +1324,7 @@
   },
   {
     "name": "svc_why_down",
-    "description": "Why did a service stop? Latest incident explained with its cause / ¿Por qué se paró? Causa probable\nPlain sentences: when it fell, for how long, probable cause (reboot, sleep, several services at once, VRAM contention, Traceback in the log, process gone or hung), GPUs just before, last log lines, restart attempts.\nSinónimos: por qué, causa, motivo, se cayó, se paró, crash, error, explicación.",
+    "description": "Why did a service stop? Latest incident explained with its cause / ¿Por qué se paró? Causa probable\nPlain sentences: when it fell, for how long, probable cause (reboot, sleep, several services at once, VRAM contention, Traceback in the log, process gone or hung), GPUs just before, last log lines, restart attempts, and an ordered timeline of the stored evidence.\nSinónimos: por qué, causa, motivo, se cayó, se paró, crash, error, explicación.",
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,

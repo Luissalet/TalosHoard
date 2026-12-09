@@ -34,6 +34,10 @@ En **Reuniones y procedimientos**, «Enviar compromisos a People» llama a la im
 - Incógnitas explícitas: intención no visible, estados no observados, clics sin elemento, huecos, pegados no vistos.
 - Es solo un borrador: no ejecuta nada en el ordenador observado.
 
+## Cronología de incidencias
+
+En Servicios → Incidencias, el detalle ordena las pruebas disponibles por hora. La cronología aparece en `GET /services/api/incidents/<id>` y en el campo `timeline` de `svc_why_down`. Las entradas sin hora se mantienen al final.
+
 ## Comparar escaneos de disco
 
 Desde Disco → Comparar escaneos se guarda una referencia por carpeta raíz. Los escaneos posteriores de la misma raíz muestran el cambio total, las variaciones de las carpetas de primer nivel y los tamaños por extensión. Desde la comparación se abre una carpeta que aún exista en el escaneo.
