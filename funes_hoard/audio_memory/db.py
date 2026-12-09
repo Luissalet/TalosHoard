@@ -95,6 +95,15 @@ MIGRATIONS: list[str] = [
     ALTER TABLE sessions ADD COLUMN sphere TEXT NOT NULL DEFAULT 'personal' CHECK (sphere IN ('personal', 'work', 'freelance'));
     ALTER TABLE sessions ADD COLUMN project TEXT NOT NULL DEFAULT '';
     """,
+    # 7: follow-up state for the items of completed meeting minutes.
+    """
+    CREATE TABLE minutes_follow_up (
+      session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+      item_id TEXT NOT NULL,
+      resolved_at REAL NOT NULL,
+      PRIMARY KEY (session_id, item_id)
+    );
+    """,
 ]
 
 

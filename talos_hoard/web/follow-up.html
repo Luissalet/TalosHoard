@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es" data-hoard-app="talos">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Seguimiento de reuniones · Talos</title>
+  <link rel="icon" href="/static/favicon.ico" sizes="any">
+  <link rel="stylesheet" href="/static/hoard-theme.css">
+  <link rel="stylesheet" href="/static/product-theme.css">
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/analysis.css">
+  <script type="module" src="/static/follow-up.js"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="wordmark hoard-brand" href="/" aria-label="Inicio"><img src="/static/icon-192.png" alt="" width="42" height="42"><span>Talos’s Hoard</span></a>
+    <nav aria-label="Secciones">
+      <a class="nav-link" href="/" data-text="home">Funciones</a>
+      <a class="nav-link" href="/static/analysis.html" data-text="meetings">Reuniones y procedimientos</a>
+    </nav>
+  </aside>
+  <main>
+    <div class="title-row">
+      <h1 data-text="title">Seguimiento de reuniones</h1>
+      <label>Idioma / Language <select id="lang"><option value="es">Español</option><option value="en">English</option></select></label>
+    </div>
+    <div class="row">
+      <label><span data-text="project">Proyecto</span> <select id="project"></select></label>
+      <label><span data-text="state">Estado</span> <select id="state">
+        <option value="open" data-text="open">Pendientes</option>
+        <option value="resolved" data-text="resolved">Resueltos</option>
+        <option value="all" data-text="all">Todos</option>
+      </select></label>
+    </div>
+    <p id="status" role="status"></p>
+    <button id="retry" type="button" class="secondary" data-text="retry" hidden>Reintentar</button>
+    <div id="items"></div>
+  </main>
+</body>
+</html>

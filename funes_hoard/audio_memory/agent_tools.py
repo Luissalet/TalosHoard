@@ -14,6 +14,7 @@ from funes_hoard.hoard_link.agentkit import Empty, Tool, ann as _ann
 from .export import FORMATS, hms, render
 from .importer import ALLOWED_EXT, MAX_UPLOAD_BYTES
 from .commitment_transfer import transfer_commitments
+from .follow_up import follow_up, set_resolved
 from .minutes import family_view
 from .services import Services
 from .timeparse import TIME_HELP, iso_local, parse_bound
@@ -123,6 +124,17 @@ class RequirementsArgs(BaseModel):
     language: Literal["auto", "es", "en"] = Field("auto", description="Rule set to apply. auto applies both, so mixed Spanish/English meetings work.")
     locale: Literal["es", "en"] = Field("es", description="Language of the Markdown headings (format md).")
     engagement_ref: str | None = Field(None, max_length=200, description="Keep only the items linked to this engagement or reference id.")
+
+
+class FollowUpArgs(BaseModel):
+    project: str | None = None
+    state: Literal["all", "open", "resolved"] = "open"
+
+
+class FollowUpSetArgs(BaseModel):
+    session_id: str
+    item_id: str
+    resolved: bool
 
 
 class CommitmentTransferArgs(BaseModel):
@@ -317,6 +329,14 @@ def run_chapters(svc: Services, a: ChaptersArgs):
     return result
 
 
+def run_follow_up(svc: Services, a: FollowUpArgs):
+    return follow_up(svc.db, project=a.project, state=a.state)
+
+
+def run_follow_up_set(svc: Services, a: FollowUpSetArgs):
+    return set_resolved(svc.db, a.session_id, a.item_id, a.resolved)
+
+
 def run_commitment_transfer(svc: Services, a: CommitmentTransferArgs):
     return transfer_commitments(svc.requirements, a.session_id, min_confidence=a.min_confidence, language=a.language)
 
@@ -471,6 +491,11 @@ TOOLS: list[Tool] = [
     Tool("transcribe_cancel", "Cancel a transcription job started with transcribe_file (idempotent).\nA finished job is left as it is and its own status returned.\nSinónimos: cancelar la transcripción, parar el trabajo.", TranscribeCancelArgs, _ann(False, False, True), run_transcribe_cancel),
     Tool("scribe_chapters", "Chapters of a meeting: where each topic starts, with a short title. Capítulos.\nWrites (or returns the stored) chapters of a transcribed meeting with the global language model, without tools, and cleans them in code: every start is a real transcript line, sorted, at least a minute apart, 2 to 12 of them, titles of up to six words in the transcript's language. Returns {status, chapters [{t, start_s, title}]}; status: ready | no_model | not_ready | no_speech | too_short (under 3 minutes) | error. regenerate=true replaces the stored ones.\nSinónimos: capítulos, índice de la reunión, por temas, temas de la reunión, marcas de tiempo, de qué se habló y cuándo, dividir la reunión.", ChaptersArgs, _ann(False, False, True), run_chapters),
     Tool("scribe_requirements", "Commitments, proposals, open questions, decisions and requirements of a meeting, by plain rules. Requisitos y pendientes de la reunión.\nClassifies every sentence of a transcript with Spanish and English linguistic rules (modals, conditionals, interrogatives, explicit decision markers), no model: commitment (firm, with owner and due day when the words say them), proposal (podríamos, could, maybe, intentaré, conditionals: never firm), question (open, with who must answer), decision (agreed) and requirement (what the deliverable must do). Each item has the exact cue, the rule, a confidence and the segment (start/end seconds and transcript text) to play back. format md returns a Markdown report; format commitments returns only the firm commitments in the shape other apps import, with the rest as rejected and why. Deterministic and read-only.\nSinónimos: compromisos de la reunión, preguntas abiertas, qué hay que hacer, qué se decidió, requisitos del cliente, propuestas, pendientes de la reunión, acta de requisitos", RequirementsArgs, _ann(True, False, True), run_requirements),
+    Tool("scribe_follow_up", "List actions and questions from final meeting minutes / Seguimiento de reuniones. "
+         "Filter by project and status. Returns the session and segment of each item.",
+         FollowUpArgs, _ann(True, False, True), run_follow_up),
+    Tool("scribe_follow_up_set", "Resolve or reopen a meeting follow-up item / Resuelve o reabre un pendiente.",
+         FollowUpSetArgs, _ann(False, False, True), run_follow_up_set),
     Tool("scribe_commitments_send", "Send the firm commitments of a meeting to the family address book / "
          "Envía los compromisos firmes de una reunión. Returns imported, queued, duplicate and rejected "
          "counts, plus deep links to the new items. Retrying uses the same source references.",

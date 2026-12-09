@@ -26,6 +26,8 @@
 
 En **Reuniones y procedimientos**, «Enviar compromisos a People» llama a la importación de compromisos a través del Hub. Faustus lo ejecuta con `scribe_commitments_send`. La API ofrece `POST /audio/api/sessions/<id>/requirements/transfer`. El resultado da recuentos de importados, pendientes de revisión, duplicados y rechazados, con las direcciones de los nuevos compromisos. People deduplica por referencia de origen al reintentar.
 
+**Seguimiento de reuniones** reúne las acciones y preguntas de las actas finales, ordena los pendientes por vencimiento y abre el fragmento de evidencia o la sesión. Faustus puede filtrar por proyecto y estado con `scribe_follow_up` y resolver o reabrir un pendiente con `scribe_follow_up_set`. La página es `/static/follow-up.html` y las rutas de Audio son `GET /audio/api/sessions/follow-ups/items` y `PUT /audio/api/sessions/follow-ups/<sesión>/<pendiente>`.
+
 ## Procedimiento desde pantalla
 - Pasos: cambios de aplicación, formularios, copiar y pegar, clics, archivos, cada uno con su evidencia (eventos y captura más cercana).
 - Entradas con nombre; los valores que parecen secretos se enmascaran en toda la salida.

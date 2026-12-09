@@ -3369,6 +3369,79 @@
     "module": "audio"
   },
   {
+    "name": "scribe_follow_up",
+    "description": "List actions and questions from final meeting minutes / Seguimiento de reuniones. Filter by project and status. Returns the session and segment of each item.",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "properties": {
+        "project": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project"
+        },
+        "state": {
+          "default": "open",
+          "enum": [
+            "all",
+            "open",
+            "resolved"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "title": "FollowUpArgs",
+      "type": "object"
+    },
+    "module": "audio"
+  },
+  {
+    "name": "scribe_follow_up_set",
+    "description": "Resolve or reopen a meeting follow-up item / Resuelve o reabre un pendiente.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "properties": {
+        "session_id": {
+          "title": "Session Id",
+          "type": "string"
+        },
+        "item_id": {
+          "title": "Item Id",
+          "type": "string"
+        },
+        "resolved": {
+          "title": "Resolved",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "session_id",
+        "item_id",
+        "resolved"
+      ],
+      "title": "FollowUpSetArgs",
+      "type": "object"
+    },
+    "module": "audio"
+  },
+  {
     "name": "scribe_commitments_send",
     "description": "Send the firm commitments of a meeting to the family address book / Envía los compromisos firmes de una reunión. Returns imported, queued, duplicate and rejected counts, plus deep links to the new items. Retrying uses the same source references.",
     "annotations": {

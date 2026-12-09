@@ -45,7 +45,7 @@ def test_an_existing_database_is_migrated_and_keeps_the_personal_sphere(tmp_path
     store = SessionStore(db, tmp_path / "old" / "sessions")
     session = store.get("s-old")
     assert (session["sphere"], session["project"], session["title"]) == ("personal", None, "Old meeting")
-    assert db.conn.execute("SELECT MAX(version) FROM schema_version").fetchone()[0] == len(MIGRATIONS) == 6
+    assert db.conn.execute("SELECT MAX(version) FROM schema_version").fetchone()[0] == len(MIGRATIONS)
     db.close()
 
 

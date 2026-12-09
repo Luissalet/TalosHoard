@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from ..audio.wav import peaks as compute_peaks, read_wav
 from ..commitment_transfer import transfer_commitments
 from ..export import FORMATS, MIME, render
+from ..follow_up import follow_up, set_resolved
 from ..importer import MAX_UPLOAD_BYTES
 from ..minutes import render_minutes_md
 from ..live import live_events
@@ -152,6 +153,23 @@ def get_requirements(request: Request, session_id: str, format: str = Query("jso
             return svc.requirements.importable_commitments(session_id, lang=language, min_confidence=min_confidence)
         return svc.requirements.analyze(session_id, lang=language, min_confidence=min_confidence, kinds=wanted, engagement_ref=engagement_ref)
     except (LookupError, ValueError) as error:
+        raise _lookup(error) from error
+
+
+class FollowUpBody(BaseModel):
+    resolved: bool
+
+
+@router.get("/follow-ups/items")
+def list_follow_up(request: Request, project: str | None = None, state: Literal["all", "open", "resolved"] = "open"):
+    return follow_up(services(request).db, project=project, state=state)
+
+
+@router.put("/follow-ups/{session_id}/{item_id}")
+def update_follow_up(request: Request, session_id: str, item_id: str, body: FollowUpBody):
+    try:
+        return set_resolved(services(request).db, session_id, item_id, body.resolved)
+    except LookupError as error:
         raise _lookup(error) from error
 
 

@@ -32,6 +32,8 @@ let last = null;
 function render() {
   const copy = COPY[document.documentElement.lang === 'en' ? 'en' : 'es'];
   button.textContent = pending ? copy.sending : copy.send;
+  document.querySelector('#follow-up-link').textContent =
+    document.documentElement.lang === 'en' ? 'Meeting follow-up' : 'Seguimiento de reuniones';
   button.disabled = pending || !session.value;
   status.hidden = !pending && !last;
   if (pending) status.textContent = copy.sending;
