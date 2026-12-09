@@ -467,3 +467,72 @@ def test_central_memory_page_and_gestures_are_served(tmp_path):
     assert "/api/knowledge/summaries/publish" in activity
     audio = next((ROOT / "funes_hoard" / "audio_memory" / "static" / "assets").glob("index-*.js")).read_text(encoding="utf-8")
     assert "/api/knowledge/minutes/" in audio
+
+
+def test_republishing_the_same_content_later_rewrites_and_sends_nothing(tmp_path):
+    # The publish routes stamp recorded_at with the current time; the same content published again must not count as an edit.
+    client = FakeClient()
+    pub = publisher(tmp_path, mode="push", client=client)
+    first = pub.publish(row())
+    before = pub.export_path.read_bytes()
+    again = pub.publish(row() | {"recorded_at": "2023-11-15T08:00:00+00:00"})
+    assert first["changed"] is True and again["changed"] is False and again["push"] == {"status": "unchanged"}
+    assert pub.export_path.read_bytes() == before and len(client.calls) == 1
+    edited = pub.publish(row(text="Tested three shapes.") | {"recorded_at": "2023-11-15T08:00:00+00:00"})
+    assert edited["changed"] is True and edited["push"] == {"status": "sent"}
+    assert lines(pub.export_path)[0]["recorded_at"] == "2023-11-15T08:00:00+00:00"
+
+
+def test_tick_resends_refused_entries_and_clears_the_last_error(tmp_path):
+    client = FakeClient({"ok": False, "kind": "auth", "error": "the hub refused this app's token", "queued": False})
+    pub = publisher(tmp_path, mode="push", client=client)
+    assert pub.publish(row())["push"]["status"] == "refused"
+    assert pub.publish(row("demo-2", "procedure"))["push"]["status"] == "refused"
+    assert pub.unpublish("procedure", "demo-2")["push"] is None  # never delivered: nothing to silence, the refusal goes
+    assert not [c for c in client.calls if c[0] == "silence"]
+    assert pub.status()["last_error"] and pub.status()["refused"] == 1
+    client.answer = {"ok": True}
+    result = pub.tick()
+    assert result["refused"] == {"seen": 1, "sent": 1, "queued": 0, "refused": 0, "unchanged": 0}
+    status = pub.status()
+    assert status["refused"] == 0 and status["last_error"] == ""
+    assert [e["status"] for e in pub.entries()] == ["sent"]
+    assert sum(1 for c in client.calls if c[0] == "remember") == 3
+    assert pub.tick()["refused"]["seen"] == 0  # nothing refused any more: nothing resent
+
+
+def test_a_refused_withdrawal_is_shown_by_both_withdraw_gestures(tmp_path):
+    app = create_app(tmp_path, port=5220)
+    with client_for(app) as c:
+        shared = c.get("/static/knowledge-ui.js").text
+        assert "export const withdrawProblem" in shared and "withdraw_refused" in shared
+        for page in ("/static/knowledge.js", "/static/analysis.js"):
+            script = c.get(page).text
+            assert "showError(withdrawProblem(answer, lang))" in script
+
+
+
+def test_a_refused_silence_is_retried_when_withdrawing_again(tmp_path):
+    client = FakeClient()
+    pub = publisher(tmp_path, mode="push", client=client)
+    pub.publish(row())
+    client.answer = {"ok": False, "kind": "tool_error", "error": "No item matches that URI in the requested scope.", "queued": False}
+    first = pub.unpublish("project_session", "demo-1")
+    assert first["push"]["status"] == "refused" and pub.status()["refused"] == 1
+    client.answer = {"ok": True}
+    second = pub.unpublish("project_session", "demo-1")
+    assert second["removed"] is False and second["push"] == {"status": "sent"}
+    assert [c[0] for c in client.calls].count("silence") == 2
+    status = pub.status()
+    assert status["refused"] == 0 and status["last_error"] == ""
+
+
+def test_withdrawing_an_entry_that_never_arrived_clears_its_refusal(tmp_path):
+    client = FakeClient({"ok": False, "kind": "auth", "error": "the hub refused this app's token", "queued": False})
+    pub = publisher(tmp_path, mode="push", client=client)
+    pub.publish(row())
+    assert pub.status()["refused"] == 1 and pub.status()["last_error"]
+    assert pub.unpublish("project_session", "demo-1")["push"] is None
+    assert [c[0] for c in client.calls] == ["remember"]
+    status = pub.status()
+    assert status["refused"] == 0 and status["last_error"] == "" and status["published"] == 0

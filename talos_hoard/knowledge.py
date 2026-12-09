@@ -466,6 +466,9 @@ class KnowledgePublisher:
                     raise KnowledgeError("export_full", f"{EXPORT_NAME} already holds {MAX_ENTRIES} entries; unpublish some first.", 409)
                 updated = [*rows, row]
             else:
+                previous = rows[index]
+                if all(previous[k] == row[k] for k in EXPORT_FIELDS if k != "recorded_at"):
+                    row = previous  # same content: keep the first recording time, so nothing is rewritten or resent
                 updated = [*rows[:index], row, *rows[index + 1:]]
             data = encode_export(updated)
             if len(data) > MAX_EXPORT_BYTES:
@@ -491,10 +494,12 @@ class KnowledgePublisher:
                 _write_atomic(self.export_path, encode_export(kept))
             state = self._state()
             push = None
-            if self.mode == "push" and (uri in state["pushed"] or uri in state["refused"]):
+            if self.mode == "push" and uri in state["pushed"]:
                 push = self._retract(uri, state)
-            elif uri in state["refused"]:
+            elif uri in state["refused"]:  # it never reached the central memory: there is nothing to silence there
                 state["refused"].pop(uri)
+                if not state["refused"]:
+                    state["last_error"] = ""
                 self._save_state(state)
         return {"ok": True, "id": source_id, "kind": kind, "uri": uri, "removed": removed, "push": push,
                 "note": None if push else "Removed from the export. Mopple's importer only adds entries: an item it already "
@@ -505,6 +510,8 @@ class KnowledgePublisher:
             state["refused"].pop(uri, None)
             if digest is not None:
                 state["pushed"][uri] = digest
+            if not state["refused"]:
+                state["last_error"] = ""  # nothing is refused any more: the last error is history
             outcome = {"status": "sent"}
         elif response.get("queued"):
             state["refused"].pop(uri, None)
@@ -541,10 +548,11 @@ class KnowledgePublisher:
             response = self.client.silence(uri, f"talos/knowledge/v1/{uri}/silence/{int(self.clock())}")
         except Exception as exc:  # noqa: BLE001
             response = {"ok": False, "kind": "client_error", "error": f"{type(exc).__name__}: {exc}"}
-        state["pushed"].pop(uri, None)
         outcome = self._record(state, uri, response, None)
-        if outcome["status"] != "refused" and uri not in state["silenced"]:
-            state["silenced"].append(uri)
+        if outcome["status"] != "refused":
+            state["pushed"].pop(uri, None)  # a refused silence keeps the uri, so withdrawing again retries it
+            if uri not in state["silenced"]:
+                state["silenced"].append(uri)
             self._save_state(state)
         return outcome
 
@@ -580,6 +588,24 @@ class KnowledgePublisher:
                 counts[{"sent": "sent", "queued": "queued", "refused": "refused"}.get(outcome["status"], "unchanged")] += 1
         return counts
 
+    def sync_refused(self) -> dict:
+        """Send again the published summaries and procedures the central memory refused (a wrong token, a hub that did
+        not know Talos yet...). Finished minutes are retried by ``sync_minutes``; withdrawn entries are not here."""
+        counts = {"seen": 0, "sent": 0, "queued": 0, "refused": 0, "unchanged": 0}
+        if self.mode != "push":
+            return counts
+        with self._lock:
+            refused = self._state()["refused"]
+            if not refused:
+                return counts
+            for row in read_export(self.export_path):
+                if uri_of(row["kind"], row["id"]) not in refused:
+                    continue
+                counts["seen"] += 1
+                outcome = self._push(item_of_row(row))
+                counts[outcome["status"]] += 1
+        return counts
+
     def tick(self) -> dict:
         if self.mode != "push":
             return {"publish": self.mode}
@@ -590,7 +616,7 @@ class KnowledgePublisher:
                 state["last_error"] = str(replay.get("error") or replay.get("kind"))[:300]
                 self._save_state(state)
         return {"publish": self.mode, "replay": {k: replay.get(k) for k in ("ok", "sent", "pending", "kind")},
-                "minutes": self.sync_minutes()}
+                "minutes": self.sync_minutes(), "refused": self.sync_refused()}
 
 
 def export_dir_for(runtime_dir: Path, audio_dir: Optional[Path]) -> Path:

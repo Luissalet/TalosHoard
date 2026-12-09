@@ -10,6 +10,7 @@ export const KS = {
     published_as: 'Publicado en la memoria central', status: { file: 'en el fichero del importador', sent: 'enviado', queued: 'pendiente de envío', refused: 'rechazado' },
     confirm_title: 'Retirar de la memoria central',
     confirm_body: 'Se quita del fichero que lee el importador. Lo que la memoria central ya importó solo se silencia allí si el modo es «Envío inmediato».',
+    withdraw_refused: 'Se quitó del fichero, pero la memoria central no lo silenció y sigue allí. Motivo:',
     confirm_ok: 'Retirar', cancel: 'Cancelar', project: 'Proyecto', project_hint: 'Obligatorio para un resumen de sesión.',
     title_label: 'Título', project_optional: 'Proyecto (opcional)', required: 'Escribe un proyecto.',
     draft_note: 'Se publica el Markdown del borrador tal como lo ves aquí (el mismo de «Exportar Markdown»); revísalo antes.',
@@ -33,6 +34,7 @@ export const KS = {
     published_as: 'Published to the central memory', status: { file: 'in the importer file', sent: 'sent', queued: 'waiting to be sent', refused: 'refused' },
     confirm_title: 'Withdraw from the central memory',
     confirm_body: 'It is removed from the file the importer reads. What the central memory already imported is only silenced there in "Send now" mode.',
+    withdraw_refused: 'It was removed from the file, but the central memory did not silence it and still holds it. Reason:',
     confirm_ok: 'Withdraw', cancel: 'Cancel', project: 'Project', project_hint: 'Required for a work-session summary.',
     title_label: 'Title', project_optional: 'Project (optional)', required: 'Enter a project.',
     draft_note: 'The draft Markdown is published as shown here (the same as "Export Markdown"); review it first.',
@@ -68,6 +70,10 @@ export async function knowledgeRequest(path, init = {}) {
 }
 
 export const knowledgeStatus = () => knowledgeRequest('/api/knowledge');
+
+/** The error to show after a withdrawal the central memory refused to silence (push mode), else ''. */
+export const withdrawProblem = (answer, lang) => (answer && answer.push && answer.push.status === 'refused'
+  ? `${KS[lang].withdraw_refused} ${answer.push.reason || KS[lang].status.refused}` : '');
 
 /** Same instant? Server and browser write ISO times differently ("+00:00" vs "Z"). */
 export const sameInstant = (a, b) => a && b && Date.parse(a) === Date.parse(b);

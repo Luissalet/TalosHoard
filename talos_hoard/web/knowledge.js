@@ -1,5 +1,5 @@
 // Central memory settings: publish mode, counters and what is published (no entry text is ever shown or fetched).
-import { KS, el, knowledgeRequest, knowledgeStatus, confirmDialog } from '/static/knowledge-ui.js';
+import { KS, el, knowledgeRequest, knowledgeStatus, confirmDialog, withdrawProblem } from '/static/knowledge-ui.js';
 
 const S = {
   es: {
@@ -117,9 +117,10 @@ async function withdraw(entry, button) {
   button.disabled = true; button.textContent = k('unpublishing'); showError('');
   const route = entry.kind === 'procedure' ? 'procedures' : 'summaries';
   try {
-    await knowledgeRequest(`/api/knowledge/${route}/unpublish`, { method: 'POST', body: JSON.stringify({ id: entry.id }) });
+    const answer = await knowledgeRequest(`/api/knowledge/${route}/unpublish`, { method: 'POST', body: JSON.stringify({ id: entry.id }) });
     $('#mode-status').textContent = t('removed');
     await load();
+    showError(withdrawProblem(answer, lang));
     $('#reload').focus();
   } catch (e) { showError(e.message); button.disabled = false; button.textContent = k('unpublish'); }
 }

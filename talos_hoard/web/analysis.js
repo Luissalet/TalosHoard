@@ -1,5 +1,5 @@
 // Meeting requirements and procedure drafts. Plain DOM, textContent only: transcripts and window titles are private data, never markup.
-import { KS, knowledgeRequest, knowledgeStatus, confirmDialog, sameInstant } from '/static/knowledge-ui.js';
+import { KS, knowledgeRequest, knowledgeStatus, confirmDialog, sameInstant, withdrawProblem } from '/static/knowledge-ui.js';
 
 const S = {
   es: {
@@ -188,7 +188,10 @@ async function renderProcedurePublish() {
     b.onclick = async () => {
       if (!(await confirmDialog({ title: K().confirm_title, body: `«${entry.title}». ${K().confirm_body}`, ok: K().confirm_ok, cancel: K().cancel }))) return;
       b.disabled = true; b.textContent = K().unpublishing; showError('');
-      try { await knowledgeRequest('/api/knowledge/procedures/unpublish', { method: 'POST', body: JSON.stringify({ id: entry.id }) }); await renderProcedurePublish(); $('#procedure-publish button')?.focus(); }
+      try {
+        const answer = await knowledgeRequest('/api/knowledge/procedures/unpublish', { method: 'POST', body: JSON.stringify({ id: entry.id }) });
+        await renderProcedurePublish(); $('#procedure-publish button')?.focus(); showError(withdrawProblem(answer, lang));
+      }
       catch (e) { showError(e.message); b.disabled = false; b.textContent = K().unpublish; }
     };
     const line = el('div', '', 'k-line'); line.append(p, b); box.append(line);
