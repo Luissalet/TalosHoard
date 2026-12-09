@@ -352,3 +352,118 @@ def test_runtime_builds_from_activity_or_refuses(tmp_path, quiet_activity):
         assert line["text"] == "A calm day on the prototype." and line["id"] == made["id"]
         start, end = (kn.datetime.fromisoformat(line[k]) for k in ("started_at", "ended_at"))
         assert 23 * 3600 <= (end - start).total_seconds() <= 25 * 3600
+
+
+# ------------------------------------------------------------------------------------------------ interface support
+def test_entries_carry_their_delivery_status(tmp_path):
+    client = FakeClient()
+    pub = publisher(tmp_path, mode="file", client=client)
+    pub.publish(row("file-only"))
+    assert [e["status"] for e in pub.entries()] == ["file"]
+    pub.set_mode("push")
+    pub.publish(row("sent-1"))
+    client.answer = {"ok": False, "kind": "app_down", "queued": True}
+    client.pending_uris = lambda: {kn.uri_of("project_session", "queued-1")}
+    (pub.data_dir / "mopple-outbox.jsonl").write_text("{}\n", encoding="utf-8")  # the outbox exists, the fake lists it
+    pub.publish(row("queued-1"))
+    client.answer = {"ok": False, "kind": "tool_error", "error": "scope not allowed", "queued": False}
+    pub.publish(row("refused-1"))
+    status = {e["id"]: e["status"] for e in pub.entries()}
+    assert status == {"file-only": "file", "sent-1": "sent", "queued-1": "queued", "refused-1": "refused"}
+    assert all("text" not in e for e in pub.entries())
+
+
+def test_minutes_state_follows_the_mode_and_the_push_moment(tmp_path):
+    audio = tmp_path / "native" / "activity" / "data" / "audio"
+    audio_db(audio, [
+        ("m-old", "meeting", "done", 1700000600, "Older minutes.", 1700000100),
+        ("m-new", "meeting", "done", 1700000600, "Test a cardboard prototype.", 1700000700),
+        ("m-open", "meeting", "processing", None, "Not final.", 1700000700),
+        ("m-talk", "interview", "done", 1700000600, "Not a meeting.", 1700000700),
+    ])
+    client = FakeClient()
+    pub = kn.KnowledgePublisher(tmp_path / "talos", tmp_path / "native", audio_dir=audio, client=client, clock=lambda: 1700000500.0)
+    state = lambda sid: pub.minutes_state(sid)["state"]  # noqa: E731
+    assert state("m-new") == "off" and state("m-open") == "not_final" and state("m-talk") == "not_final"
+    assert state("missing") == "not_final"
+    with pytest.raises(kn.KnowledgeError):
+        pub.minutes_state("../bad")
+    pub.set_mode("file")
+    assert state("m-new") == "importer"
+    pub.set_mode("push")
+    assert state("m-old") == "importer"  # finished before push was turned on
+    assert state("m-new") == "waiting"
+    pub.tick()
+    assert state("m-new") == "sent"
+    minutes, = pub.minutes_entries()
+    assert minutes == {"id": "m-new", "kind": "meeting_minutes", "uri": "hoard://talos/digest/meeting-m-new",
+                       "title": "Example planning", "started_at": kn.utc_iso(1700000000), "status": "sent"}
+    assert "RAW_" not in json.dumps(pub.minutes_state("m-new"))
+
+
+def test_minutes_state_reports_queued_and_refused(tmp_path):
+    audio = tmp_path / "audio"
+    audio_db(audio, [("m-new", "meeting", "done", 1700000600, "Summary.", 1700000700)])
+    client = FakeClient({"ok": False, "kind": "app_down", "queued": True})
+    client.pending_uris = lambda: {"hoard://talos/digest/meeting-m-new"}
+    pub = kn.KnowledgePublisher(tmp_path / "talos", tmp_path / "native", audio_dir=audio, client=client, clock=lambda: 1700000500.0)
+    pub.set_mode("push")
+    pub.tick()
+    (pub.data_dir / "mopple-outbox.jsonl").write_text("{}\n", encoding="utf-8")
+    assert pub.minutes_state("m-new")["state"] == "queued"
+    client.answer = {"ok": False, "kind": "tool_error", "error": "not allowed", "queued": False}
+    state = pub._state()
+    state["pushed"].clear()
+    pub._save_state(state)
+    pub.tick()
+    refused = pub.minutes_state("m-new")
+    assert refused["state"] == "refused" and refused["reason"] == "not allowed"
+
+
+def test_real_client_lists_the_uris_waiting_in_the_outbox(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOARD_HUB_URL", "http://127.0.0.1:1")
+    talos_dir = tmp_path / "talos"
+    talos_dir.mkdir()
+    (talos_dir / "mcp-token").write_text("synthetic-token", encoding="utf-8")
+    client = kn.FamKnowClient(talos_dir)
+    assert client.pending_uris() == set()
+    pub = kn.KnowledgePublisher(talos_dir, tmp_path / "native", mode="push", client=client)
+    pub.publish(row())
+    assert client.pending_uris() == {"hoard://talos/digest/session-demo-1"}
+    assert pub.entries()[0]["status"] == "queued"
+
+
+def test_runtime_minutes_route_and_status_list(tmp_path, monkeypatch):
+    monkeypatch.delenv("TALOS_KNOWLEDGE_DIR", raising=False)
+    app = create_app(tmp_path, port=5220)
+    audio_db(app.state.modules["audio"].data_dir, [("m-new", "meeting", "done", 1700000600, "Summary.", 1700000700)])
+    with client_for(app) as c:
+        assert c.get("/api/knowledge/minutes/m-new").json()["state"] == "off"
+        assert c.get("/api/knowledge/minutes/nothing").json() == {
+            "session_id": "nothing", "uri": "hoard://talos/digest/meeting-nothing", "publish": "off", "final": False,
+            "state": "not_final", "reason": ""}
+        assert c.get("/api/knowledge/minutes/bad%20id").status_code == 400
+        c.put("/api/knowledge/settings", json={"publish": "file"})
+        assert c.get("/api/knowledge/minutes/m-new").json()["state"] == "importer"
+        status = c.get("/api/knowledge").json()
+        assert status["minutes"] == [] and status["entries"] == []
+
+
+def test_central_memory_page_and_gestures_are_served(tmp_path):
+    app = create_app(tmp_path, port=5220)
+    with client_for(app) as c:
+        page = c.get("/static/knowledge.html")
+        assert page.status_code == 200 and 'name="publish" value="push"' in page.text and "knowledge.js" in page.text
+        script = c.get("/static/knowledge.js").text
+        assert "/api/knowledge/settings" in script and "innerHTML" not in script
+        shared = c.get("/static/knowledge-ui.js").text
+        assert "showModal" in shared and "innerHTML" not in shared
+        assert c.get("/static/knowledge.css").status_code == 200
+        assert 'href="/static/knowledge.html"' in c.get("/").text
+        assert 'href="/static/knowledge.html"' in c.get("/static/analysis.html").text
+        analysis = c.get("/static/analysis.js").text
+        assert "/api/knowledge/procedures/publish" in analysis and "/api/knowledge/minutes/" in analysis
+    activity = next((ROOT / "funes_hoard" / "static" / "assets").glob("index-*.js")).read_text(encoding="utf-8")
+    assert "/api/knowledge/summaries/publish" in activity
+    audio = next((ROOT / "funes_hoard" / "audio_memory" / "static" / "assets").glob("index-*.js")).read_text(encoding="utf-8")
+    assert "/api/knowledge/minutes/" in audio

@@ -15,6 +15,34 @@ function whenOf(item) {
   return item.due_text || "";
 }
 
+const KNOWLEDGE = {
+  off: { text: "La publicación en la memoria central está desactivada: Talos no envía esta acta.", chip: "No se envía", cls: "" },
+  importer: { text: "Irá por el importador de la memoria central; Talos no la envía al momento.", chip: "Por el importador", cls: "chip-tag" },
+  waiting: { text: "Se enviará a la memoria central en el próximo ciclo (modo «Envío inmediato»).", chip: "Por enviar", cls: "chip-warn" },
+  sent: { text: "Enviada a la memoria central (resumen, decisiones y preguntas abiertas; nunca la transcripción).", chip: "Enviada", cls: "chip-ok" },
+  queued: { text: "La memoria central no responde: el envío queda pendiente y se reintentará.", chip: "Pendiente de envío", cls: "chip-warn" },
+  refused: { text: "La memoria central rechazó el acta.", chip: "Rechazada", cls: "chip-danger" },
+};
+
+/** Whether the final minutes left for Talos's central memory. Hidden when Talos does not answer (standalone use). */
+function KnowledgeState({ sessionId, minutesAt }) {
+  const [state, setState] = useState(null);
+  useEffect(() => {
+    let live = true;
+    api.knowledgeMinutes(sessionId).then((s) => live && setState(s)).catch(() => live && setState(null));
+    return () => { live = false; };
+  }, [sessionId, minutesAt]);
+  const info = state && KNOWLEDGE[state.state];
+  if (!info) return null;
+  return (
+    <p className="help flex flex-wrap items-center gap-2" role="status" data-knowledge-state={state.state}>
+      <span className={`chip ${info.cls}`}>{info.chip}</span>
+      <span>{info.text}{state.reason ? ` (${state.reason})` : ""}</span>
+      {state.state === "off" && <a href="/static/knowledge.html" className="underline">Abrir Memoria central</a>}
+    </p>
+  );
+}
+
 /** Meeting minutes of a finished session: summary, decisions, action items with evidence, open questions. */
 export default function Minutes({ sessionId, sessionDone, onSeek, notify }) {
   const [state, setState] = useState(null);
@@ -137,6 +165,7 @@ export default function Minutes({ sessionId, sessionDone, onSeek, notify }) {
             </div>
           )}
           <p className="help">Escrita por {minutes.model || "el modelo local"} el {fmtDateTime(minutes.created_at)}. Cada compromiso lleva la cita literal de la transcripción: compruébala antes de fiarte.</p>
+          <KnowledgeState sessionId={sessionId} minutesAt={minutes.created_at} />
         </div>
       )}
     </section>

@@ -846,3 +846,10 @@ th { color: var(--hoard-text-dim); text-transform: none; font-size: 12px; }
 .where-scope { font-size: 12px; line-height: 1.6; max-width: 72ch; margin: 10px 0; }
 .where-applied { font-size: 13px; overflow-wrap: anywhere; }
 @media (max-width: 650px) { .where-controls { grid-template-columns: minmax(0, 1fr); } }
+
+/* Publish the day's narrative to Talos's central memory. */
+.knowledge-publish { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--hoard-border); }
+.knowledge-publish .section-title { margin-bottom: 8px; }
+.knowledge-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--hoard-text-muted); flex: 1 1 180px; min-width: 0; }
+.knowledge-field input { width: 100%; min-width: 0; }
+.knowledge-publish a { color: var(--hoard-accent); }

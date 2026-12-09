@@ -10,12 +10,13 @@
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/static/family.css">
   <link rel="stylesheet" href="/static/analysis.css">
+  <link rel="stylesheet" href="/static/knowledge.css">
   <script type="module" src="/static/analysis.js"></script>
 </head>
 <body>
   <aside class="sidebar">
     <a class="wordmark hoard-brand" href="/" aria-label="Inicio"><img src="/static/icon-192.png" alt="" width="42" height="42"><span>Talos’s Hoard</span></a>
-    <nav aria-label="Secciones"><a class="nav-link" href="/" data-i18n="nav_modules">Funciones</a><a class="nav-link current" href="/static/analysis.html" aria-current="page" data-i18n="nav_analysis">Reuniones y procedimientos</a></nav>
+    <nav aria-label="Secciones"><a class="nav-link" href="/" data-i18n="nav_modules">Funciones</a><a class="nav-link current" href="/static/analysis.html" aria-current="page" data-i18n="nav_analysis">Reuniones y procedimientos</a><a class="nav-link" href="/static/knowledge.html" data-i18n="nav_knowledge">Memoria central</a></nav>
   </aside>
   <main>
     <div class="title-row"><div><h1 data-i18n="title">Reuniones y procedimientos</h1><p data-i18n="intro">Clasificación por reglas, sin modelo. Todo es un borrador que una persona o un agente debe revisar.</p></div>
@@ -34,6 +35,7 @@
         <a class="secondary-link" id="export-json" href="#" download="requisitos.json" data-i18n="export_json">Exportar JSON</a>
         <a class="secondary-link" id="export-commitments" href="#" download="compromisos-talos.json" data-i18n="export_commitments">Compromisos firmes (para importar)</a></div>
       <p id="meeting-summary" class="muted"></p>
+      <p id="meeting-knowledge" class="k-minutes" role="status" hidden></p>
       <div id="meeting-items"></div>
     </section>
 
@@ -43,6 +45,7 @@
         <button type="button" class="secondary" id="load-procedure" data-i18n="draft">Proponer procedimiento</button>
         <a class="secondary-link" id="p-export" href="#" download="procedimiento.md" data-i18n="export_md">Exportar Markdown</a></div>
       <p class="muted" data-i18n="p_note">Talos registra ventana en primer plano, portapapeles, capturas y archivos recientes; no registra clics ni pulsaciones. El borrador no ejecuta nada en el ordenador observado y enmascara los valores que parecen secretos.</p>
+      <div id="procedure-publish"></div>
       <div id="procedure"></div>
     </section>
   </main>

@@ -40,6 +40,8 @@ export const api = {
     if (!response.ok) throw new Error(`Error ${response.status}`);
     return response.text();
   },
+  // Talos's own route (outside /audio): whether these final minutes leave for the central memory, never their text.
+  knowledgeMinutes: (id) => request("GET", `/api/knowledge/minutes/${encodeURIComponent(id)}`),
   chapters: (id) => request("GET", `/audio/api/sessions/${id}/chapters`),
   makeChapters: (id, body) => request("POST", `/audio/api/sessions/${id}/chapters`, { body }),
   bench: () => request("GET", "/audio/api/bench"),

@@ -403,7 +403,8 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
                 if tool == "knowledge_status":
                     status = await asyncio.to_thread(knowledge.status)
                     entries = await asyncio.to_thread(knowledge.entries)
-                    return {**status, "entries": entries, "file": str(knowledge.export_path)}
+                    minutes = await asyncio.to_thread(knowledge.minutes_entries)
+                    return {**status, "entries": entries, "minutes": minutes, "file": str(knowledge.export_path)}
                 if tool in ("summary_publish", "procedure_publish"):
                     if knowledge.mode == "off":
                         raise KnowledgeError("knowledge_publish_off", 'Publishing to the central memory is off. Set knowledge.publish '
@@ -425,6 +426,14 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
         @app.get("/api/knowledge")
         async def knowledge_get():
             return await knowledge_call("knowledge_status", {})
+
+        @app.get("/api/knowledge/minutes/{session_id}")
+        async def knowledge_minutes(session_id: str):
+            # Whether one meeting's final minutes leave Talos and how; never their text.
+            try:
+                return await asyncio.to_thread(knowledge.minutes_state, session_id)
+            except KnowledgeError as exc:
+                return knowledge_error(exc)
 
         @app.put("/api/knowledge/settings")
         async def knowledge_settings(request: Request):

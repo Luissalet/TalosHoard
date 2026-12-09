@@ -276,6 +276,18 @@ class FamKnowClient:
         refused = sum(1 for row in rows if row.get("refused"))
         return {"pending": len(rows) - refused, "refused": refused}
 
+    def pending_uris(self) -> set:
+        """The item uris whose ``remember`` still waits in the outbox (not refused)."""
+        if not (self.data_dir / "mopple-outbox.jsonl").exists():
+            return set()
+        fam_know = self._load()[1]
+        uris = set()
+        for row in fam_know._pending(fam_know._client()):
+            item = (row.get("arguments") or {}).get("item")
+            if row.get("operation") == "remember" and not row.get("refused") and isinstance(item, dict):
+                uris.add(item.get("uri"))
+        return uris
+
 
 # ------------------------------------------------------------------------------------------------ publisher
 class KnowledgePublisher:
@@ -338,12 +350,106 @@ class KnowledgePublisher:
             block["last_error"] = f"{type(exc).__name__}: {exc}"[:300]
         return block
 
+    def _pending_uris(self) -> set:
+        """Uris still waiting in the family outbox; empty when nothing was ever queued or the client cannot say."""
+        if not (self.data_dir / "mopple-outbox.jsonl").exists():
+            return set()
+        lister = getattr(self.client, "pending_uris", None)
+        try:
+            return set(lister()) if callable(lister) else set()
+        except Exception:  # noqa: BLE001 - a status read never fails because of the outbox
+            return set()
+
+    def _delivery(self, uri: str, state: dict, pending: set) -> str:
+        """How far a published uri travelled: ``refused``, ``queued`` (in the outbox), ``sent`` or ``file`` (export only)."""
+        if uri in state["refused"]:
+            return "refused"
+        if uri in state["pushed"]:
+            return "queued" if uri in pending else "sent"
+        return "file"
+
     def entries(self) -> list[dict]:
-        """What is published, without the text."""
+        """What is published, without the text, each with its delivery ``status``."""
         with self._lock:
-            return [{"id": r["id"], "kind": r["kind"], "title": r["title"], "uri": uri_of(r["kind"], r["id"]),
-                     "scope": r["scope"], "started_at": r["started_at"], "ended_at": r["ended_at"]}
-                    for r in read_export(self.export_path)]
+            state, pending = self._state(), self._pending_uris()
+            out = []
+            for r in read_export(self.export_path):
+                uri = uri_of(r["kind"], r["id"])
+                out.append({"id": r["id"], "kind": r["kind"], "title": r["title"], "uri": uri, "scope": r["scope"],
+                            "started_at": r["started_at"], "ended_at": r["ended_at"], "recorded_at": r["recorded_at"],
+                            "status": self._delivery(uri, state, pending)})
+            return out
+
+    def _meeting(self, session_id: str) -> Optional[tuple]:
+        """``(title, started_at, created_at)`` of a session whose minutes are final, read-only; ``None`` otherwise."""
+        database = self.audio_dir / AUDIO_DB_NAME if self.audio_dir else None
+        if database is None or not database.is_file():
+            return None
+        with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as db:
+            db.execute("PRAGMA query_only=ON")
+            return db.execute("SELECT s.title, s.started_at, m.created_at " + ELIGIBLE_MINUTES + " AND s.id = ?",
+                              (session_id,)).fetchone()
+
+    def minutes_entries(self) -> list[dict]:
+        """Meeting minutes that push mode sent (or queued, or got refused), with the meeting title; no minutes text."""
+        with self._lock:
+            state, pending = self._state(), self._pending_uris()
+            prefix = "hoard://talos/digest/meeting-"
+            uris = [u for u in [*state["pushed"], *state["refused"]] if u.startswith(prefix)]
+            out = []
+            for uri in dict.fromkeys(uris):
+                session_id = uri[len(prefix):]
+                try:
+                    meeting = self._meeting(session_id)
+                except sqlite3.Error:
+                    meeting = None
+                started = None
+                if meeting is not None:
+                    try:
+                        started = utc_iso(meeting[1])
+                    except KnowledgeError:
+                        started = None
+                out.append({"id": session_id, "kind": "meeting_minutes", "uri": uri,
+                            "title": (meeting[0] or "").strip() if meeting else "", "started_at": started,
+                            "status": self._delivery(uri, state, pending)})
+            return out
+
+    def minutes_state(self, session_id: str) -> dict:
+        """Whether the minutes of one meeting leave Talos and how.
+
+        ``state`` is ``not_final`` (no final minutes), ``off`` (publishing off), ``importer`` (Mopple's importer reads
+        them from the audio database: file mode, or minutes finished before push was turned on), ``waiting`` (push:
+        sent on the next tick), ``sent``, ``queued`` (in the outbox) or ``refused``.
+        """
+        if not isinstance(session_id, str) or not ID_RE.fullmatch(session_id):
+            raise KnowledgeError("bad_id", "id is not a valid session id.")
+        uri = uri_of("meeting_minutes", session_id)
+        out = {"session_id": session_id, "uri": uri, "publish": self.mode, "final": False, "state": "not_final", "reason": ""}
+        try:
+            meeting = self._meeting(session_id)
+        except sqlite3.Error as exc:
+            raise KnowledgeError("audio_unreadable", f"The audio database cannot be read: {type(exc).__name__}.", 503) from None
+        if meeting is None:
+            return out
+        out["final"] = True
+        if self.mode == "off":
+            out["state"] = "off"
+            return out
+        if self.mode == "file":
+            out["state"] = "importer"
+            return out
+        with self._lock:
+            state = self._state()
+            since = state["push_since"]
+            if since is not None and float(meeting[2]) < float(since):
+                out["state"] = "importer"
+            elif uri in state["refused"]:
+                out["state"], out["reason"] = "refused", state["refused"][uri]
+            elif uri in state["pushed"]:
+                out["state"] = "queued" if uri in self._pending_uris() else "sent"
+            else:
+                out["state"] = "waiting"
+        return out
 
     # -- publish / unpublish
     def publish(self, row: dict) -> dict:

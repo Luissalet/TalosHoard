@@ -8,13 +8,14 @@ import {
   formatLongDate,
   isoDay,
   type DayNarrative,
+  type KnowledgeStatus,
   type SpanItem,
   type SummaryResponse,
   type TimelineResponse,
 } from "../api";
 import { categoryColor } from "../categoryColors";
-import { categoryLabel, STRINGS, type Lang } from "../i18n";
-import { CategoryBarList, BarList, EmptyState } from "./Common";
+import { categoryLabel, fmt, STRINGS, type Lang } from "../i18n";
+import { CategoryBarList, BarList, EmptyState, InlineConfirm } from "./Common";
 import { AgentLane } from './AgentLane';
 import { WhereWasICard } from "./WhereWasICard";
 import { useTurnRefresh } from "../copilot";
@@ -387,6 +388,7 @@ function WriteMyDayCard({ day, lang, hasActivity }: { day: string; lang: Lang; h
           <p className="muted" style={{ fontSize: 12, margin: 0 }}>
             {t.written_with} {narrative.model || "?"}
           </p>
+          <PublishDay day={day} lang={lang} />
         </>
       ) : (
         <>
@@ -402,6 +404,118 @@ function WriteMyDayCard({ day, lang, hasActivity }: { day: string; lang: Lang; h
         </>
       )}
       {error && <p className="form-error">{error}</p>}
+    </div>
+  );
+}
+
+/** The day's window as Talos stores it for a "Write my day" summary: local midnight to the next local midnight. */
+function dayWindow(day: string): [number, number] {
+  const [y, m, d] = day.split("-").map(Number);
+  return [new Date(y, m - 1, d).getTime(), new Date(y, m - 1, d + 1).getTime()];
+}
+
+/** Publish the stored narrative of this day to Talos's central memory, or withdraw it. Hidden outside Talos. */
+function PublishDay({ day, lang }: { day: string; lang: Lang }) {
+  const t = STRINGS[lang];
+  const [status, setStatus] = useState<KnowledgeStatus | null>(null);
+  const [project, setProject] = useState("");
+  const [title, setTitle] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = () =>
+    api
+      .knowledgeStatus()
+      .then(setStatus)
+      .catch(() => setStatus(null));
+
+  useEffect(() => {
+    setError(null);
+    setTitle(fmt(STRINGS[lang].km_title_default, { day }));
+    load();
+  }, [day]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!status) return null;
+  const [start, end] = dayWindow(day);
+  const entry = status.entries.find(
+    (e) => e.kind === "project_session" && Date.parse(e.started_at ?? "") === start && Date.parse(e.ended_at ?? "") === end,
+  );
+  const statusLabel = (s: string) =>
+    ({ file: t.km_status_file, sent: t.km_status_sent, queued: t.km_status_queued, refused: t.km_status_refused })[s] ?? s;
+
+  async function publish() {
+    if (!project.trim()) return setError(t.km_project_required);
+    if (!title.trim()) return setError(t.km_title_required);
+    setBusy(true);
+    setError(null);
+    try {
+      await api.publishDaySummary({ day, project: project.trim(), title: title.trim() });
+      await load();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function withdraw(id: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.unpublishSummary(id);
+      await load();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const off = status.publish === "off";
+  return (
+    <div className="knowledge-publish" role="group" aria-labelledby={`km-${day}`}>
+      <div className="section-title" id={`km-${day}`}>{t.km_heading}</div>
+      {entry ? (
+        <div className="row" style={{ justifyContent: "space-between" }}>
+          <p style={{ margin: 0, fontSize: 13 }} role="status">
+            {t.km_published}: «{entry.title}» <span className="pill">{statusLabel(entry.status)}</span>
+          </p>
+          <InlineConfirm
+            label={t.km_unpublish}
+            confirmLabel={t.km_unpublish_confirm}
+            cancelLabel={t.km_cancel}
+            disabled={busy}
+            onConfirm={() => withdraw(entry.id)}
+          />
+        </div>
+      ) : (
+        <>
+          {off && (
+            <p className="muted" id={`km-off-${day}`} style={{ fontSize: 13, margin: "4px 0 8px" }}>
+              {t.km_off} <a href="/static/knowledge.html">{t.km_open_settings}</a>
+            </p>
+          )}
+          <div className="row" style={{ alignItems: "flex-end" }}>
+            <label className="knowledge-field">
+              <span>{t.km_project}</span>
+              <input type="text" value={project} maxLength={120} required disabled={off || busy}
+                onChange={(e) => setProject(e.target.value)} />
+            </label>
+            <label className="knowledge-field">
+              <span>{t.km_title}</span>
+              <input type="text" value={title} maxLength={200} required disabled={off || busy}
+                onChange={(e) => setTitle(e.target.value)} />
+            </label>
+            <button className="btn" disabled={off || busy} onClick={publish} title={off ? t.km_off : undefined}
+              aria-describedby={off ? `km-off-${day}` : undefined}>
+              {busy ? t.km_publishing : t.km_publish}
+            </button>
+          </div>
+          <p className="muted" style={{ fontSize: 12, margin: "6px 0 0" }}>{t.km_never}</p>
+        </>
+      )}
+      {entry && <p className="muted" style={{ fontSize: 12, margin: "6px 0 0" }}>{t.km_unpublish_note}</p>}
+      {error && <p className="form-error" role="alert">{error}</p>}
     </div>
   );
 }

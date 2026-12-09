@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es" data-hoard-app="talos">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Talos’s Hoard · Memoria central</title>
+  <link rel="icon" href="/static/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/static/icon-192.png">
+  <link rel="stylesheet" href="/static/hoard-theme.css">
+  <link rel="stylesheet" href="/static/product-theme.css">
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/family.css">
+  <link rel="stylesheet" href="/static/analysis.css">
+  <link rel="stylesheet" href="/static/knowledge.css">
+  <script type="module" src="/static/knowledge.js"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="wordmark hoard-brand" href="/" aria-label="Inicio"><img src="/static/icon-192.png" alt="" width="42" height="42"><span>Talos’s Hoard</span></a>
+    <nav aria-label="Secciones"><a class="nav-link" href="/" data-i18n="nav_modules">Funciones</a><a class="nav-link" href="/static/analysis.html" data-i18n="nav_analysis">Reuniones y procedimientos</a><a class="nav-link current" href="/static/knowledge.html" aria-current="page" data-i18n="nav_knowledge">Memoria central</a></nav>
+  </aside>
+  <main>
+    <div class="title-row"><div><h1 data-i18n="title">Memoria central</h1><p data-i18n="intro">Qué publica Talos en la memoria central de la familia. Solo sale lo que tú o un agente publicáis a propósito.</p></div>
+      <label class="lang">Idioma / Language <select id="lang"><option value="es">Español</option><option value="en">English</option></select></label></div>
+    <p id="error" role="alert" hidden></p>
+
+    <section class="k-section" aria-labelledby="mode-title">
+      <h2 id="mode-title" data-i18n="mode_title">Modo de publicación</h2>
+      <fieldset id="modes" class="k-modes" aria-describedby="never" disabled>
+        <legend class="visually-hidden" data-i18n="mode_title">Modo de publicación</legend>
+        <label class="k-mode"><input type="radio" name="publish" value="off"><span><strong data-i18n="mode_off">Desactivada</strong><span data-i18n="mode_off_hint">No se publica nada; los gestos de publicar quedan deshabilitados.</span></span></label>
+        <label class="k-mode"><input type="radio" name="publish" value="file"><span><strong data-i18n="mode_file">Fichero</strong><span data-i18n="mode_file_hint">Lo publicado se escribe en un fichero que el importador de la memoria central lee en su próxima importación.</span></span></label>
+        <label class="k-mode"><input type="radio" name="publish" value="push"><span><strong data-i18n="mode_push">Envío inmediato</strong><span data-i18n="mode_push_hint">Además del fichero, se envía al momento; si la memoria central no responde, queda pendiente y se reintenta. Las actas que se terminen se envían también.</span></span></label>
+      </fieldset>
+      <p id="mode-status" class="muted" role="status" aria-live="polite"></p>
+      <p id="never" class="k-never" data-i18n="never">Nunca sale de Talos: transcripciones, audio, capturas, portapapeles, títulos de ventana ni la actividad en crudo. Solo resúmenes curados, procedimientos revisados y actas finales (resumen, decisiones y preguntas abiertas).</p>
+    </section>
+
+    <section class="k-section" aria-labelledby="counts-title">
+      <h2 id="counts-title" data-i18n="counts_title">Estado</h2>
+      <dl class="k-counts" aria-busy="true">
+        <div><dt data-i18n="published">Publicado</dt><dd id="c-published">–</dd></div>
+        <div><dt data-i18n="pending">Pendiente de envío</dt><dd id="c-pending">–</dd></div>
+        <div><dt data-i18n="refused">Rechazado</dt><dd id="c-refused">–</dd></div>
+      </dl>
+      <p class="muted"><span data-i18n="last_error">Último error</span>: <span id="c-error">–</span></p>
+      <details class="k-file"><summary data-i18n="file_label">Fichero que lee el importador</summary><code id="c-file"></code></details>
+    </section>
+
+    <section class="k-section" aria-labelledby="list-title">
+      <div class="k-list-head"><h2 id="list-title" data-i18n="list_title">Lo publicado</h2><button type="button" class="secondary" id="reload" data-i18n="reload">Actualizar</button></div>
+      <div id="entries" aria-live="polite" aria-busy="true"><p class="muted" data-i18n="loading">Cargando…</p></div>
+    </section>
+  </main>
+</body>
+</html>

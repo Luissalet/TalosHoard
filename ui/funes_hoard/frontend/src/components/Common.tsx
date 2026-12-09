@@ -105,7 +105,8 @@ export function InlineConfirm({
       >
         {confirmLabel}
       </button>
-      <button className="btn btn-ghost" onClick={() => setConfirming(false)}>
+      {/* Focus lands on the safe choice when the question appears, so keyboard users are not left on <body>. */}
+      <button className="btn btn-ghost" autoFocus onClick={() => setConfirming(false)}>
         {cancelLabel}
       </button>
     </div>

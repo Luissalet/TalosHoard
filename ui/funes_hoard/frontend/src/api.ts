@@ -269,6 +269,25 @@ export interface DayNarrative {
   reason: string | null;
 }
 
+/** Talos's central-memory publishing (served by Talos itself at /api/knowledge, outside this module). */
+export type KnowledgeMode = "off" | "file" | "push";
+export interface KnowledgeEntry {
+  id: string;
+  kind: "project_session" | "procedure" | "meeting_minutes";
+  title: string;
+  started_at: string | null;
+  ended_at?: string;
+  status: "file" | "sent" | "queued" | "refused";
+}
+export interface KnowledgeStatus {
+  publish: KnowledgeMode;
+  published: number;
+  pending: number;
+  refused: number;
+  last_error: string;
+  entries: KnowledgeEntry[];
+}
+
 async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, {
     method,
@@ -361,6 +380,10 @@ export const api = {
       "/activity/api/day-narrative",
       { day, force },
     ),
+  knowledgeStatus: () => req<KnowledgeStatus>("GET", "/api/knowledge"),
+  publishDaySummary: (body: { day: string; project: string; title: string }) =>
+    req<{ id: string; uri: string; push: { status: string } | null }>("POST", "/api/knowledge/summaries/publish", body),
+  unpublishSummary: (id: string) => req<{ removed: boolean }>("POST", "/api/knowledge/summaries/unpublish", { id }),
   writeMyDaySetting: () => req<{ enabled: boolean }>("GET", "/activity/api/settings/write-my-day"),
   setWriteMyDaySetting: (enabled: boolean) => req<{ enabled: boolean }>("PUT", "/activity/api/settings/write-my-day", { enabled }),
   meetingsAwaySetting: () => req<{ minutes: number }>("GET", "/activity/api/settings/meetings-away"),

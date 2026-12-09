@@ -1,7 +1,9 @@
 // Meeting requirements and procedure drafts. Plain DOM, textContent only: transcripts and window titles are private data, never markup.
+import { KS, knowledgeRequest, knowledgeStatus, confirmDialog, sameInstant } from '/static/knowledge-ui.js';
+
 const S = {
   es: {
-    nav_modules: 'Funciones', nav_analysis: 'Reuniones y procedimientos', title: 'Reuniones y procedimientos',
+    nav_modules: 'Funciones', nav_analysis: 'Reuniones y procedimientos', nav_knowledge: 'Memoria central', title: 'Reuniones y procedimientos',
     intro: 'Clasificación por reglas, sin modelo. Todo es un borrador que una persona o un agente debe revisar.',
     tab_meeting: 'Reunión → requisitos y pendientes', tab_procedure: 'Pantalla → procedimiento', session: 'Sesión', min_conf: 'Confianza mínima', read: 'Leer',
     export_md: 'Exportar Markdown', export_json: 'Exportar JSON', export_commitments: 'Compromisos firmes (para importar)', start: 'Desde', end: 'Hasta', draft: 'Proponer procedimiento',
@@ -15,7 +17,7 @@ const S = {
     masked: 'enmascarado', loading: 'Cargando…', orphans: 'Vínculos sin elemento (la transcripción cambió)',
   },
   en: {
-    nav_modules: 'Modules', nav_analysis: 'Meetings and procedures', title: 'Meetings and procedures',
+    nav_modules: 'Modules', nav_analysis: 'Meetings and procedures', nav_knowledge: 'Central memory', title: 'Meetings and procedures',
     intro: 'Classified by rules, no model. Everything is a draft that a person or an agent must review.',
     tab_meeting: 'Meeting → requirements and pending items', tab_procedure: 'Screen → procedure', session: 'Session', min_conf: 'Minimum confidence', read: 'Read',
     export_md: 'Export Markdown', export_json: 'Export JSON', export_commitments: 'Firm commitments (to import)', start: 'From', end: 'To', draft: 'Propose a procedure',
@@ -53,6 +55,8 @@ function applyLang() {
   $('#lang').value = lang;
   if (last.meeting) renderMeeting(last.meeting);
   if (last.procedure) renderProcedure(last.procedure);
+  if (minutesState) paintMinutesState();
+  if (last.procedureMd) renderProcedurePublish();
 }
 
 function who(item) {
@@ -132,6 +136,80 @@ async function loadMeeting() {
     const data = await request(`/audio/api/sessions/${encodeURIComponent(sid)}/requirements?min_confidence=${encodeURIComponent($('#min-conf').value || 0)}`);
     last.meeting = data; renderMeeting(data); exportLinks(sid);
   } catch (e) { $('#meeting-summary').textContent = ''; showError(e.status === 409 ? t('no_audio') : e.message); }
+  await renderMinutesState(sid);
+}
+
+// ---------------------------------------------------------------- central memory (knowledge.publish)
+const K = () => KS[lang];
+let minutesState = null;
+
+async function renderMinutesState(sid) {
+  const box = $('#meeting-knowledge');
+  try { minutesState = await knowledgeRequest(`/api/knowledge/minutes/${encodeURIComponent(sid)}`); }
+  catch { minutesState = { state: 'unreachable' }; }
+  paintMinutesState();
+  box.hidden = false;
+}
+
+function paintMinutesState() {
+  const box = $('#meeting-knowledge'); if (!minutesState) return;
+  const text = minutesState.state === 'unreachable' ? K().unreachable : K().minutes[minutesState.state] || minutesState.state;
+  box.replaceChildren();
+  const chipCls = { sent: 'k-sent', queued: 'k-queued', refused: 'k-refused' }[minutesState.state];
+  if (chipCls) box.append(el('span', K().status[minutesState.state], 'k-chip ' + chipCls));
+  box.append(el('span', text + (minutesState.reason ? ` (${minutesState.reason})` : '')));
+  box.dataset.state = minutesState.state;
+}
+
+function offNotice(root) {
+  const p = el('p', `${K().off_short} ${K().off_hint} `, 'k-off');
+  const a = el('a', K().open_settings); a.href = '/static/knowledge.html'; p.append(a);
+  root.append(p);
+}
+
+async function renderProcedurePublish() {
+  const root = $('#procedure-publish'); root.replaceChildren();
+  const d = last.procedure;
+  if (!d || !d.steps || !d.steps.length || !last.procedureMd || !d.window || !d.window.start) return;
+  const box = el('section', '', 'k-publish'); box.setAttribute('aria-labelledby', 'k-proc-title');
+  const h = el('h3', K().nav); h.id = 'k-proc-title'; box.append(h);
+  box.append(el('p', K().loading, 'muted')); root.append(box);
+  let status;
+  try { status = await knowledgeStatus(); } catch (e) { box.lastChild.textContent = `${K().unreachable} ${e.message}`; return; }
+  box.lastChild.remove();
+  const start = d.window.start;
+  let end = d.window.end;
+  if (!(Date.parse(end) > Date.parse(start))) end = new Date(Date.parse(start) + 1000).toISOString();
+  const entry = (status.entries || []).find((e) => e.kind === 'procedure' && sameInstant(e.started_at, start) && sameInstant(e.ended_at, end));
+  if (entry) {
+    const p = el('p', '', 'k-state');
+    p.append(el('span', `${K().published_as}: «${entry.title}» `), el('span', K().status[entry.status] || entry.status, 'k-chip k-' + entry.status));
+    const b = el('button', K().unpublish, 'secondary'); b.type = 'button';
+    b.onclick = async () => {
+      if (!(await confirmDialog({ title: K().confirm_title, body: `«${entry.title}». ${K().confirm_body}`, ok: K().confirm_ok, cancel: K().cancel }))) return;
+      b.disabled = true; b.textContent = K().unpublishing; showError('');
+      try { await knowledgeRequest('/api/knowledge/procedures/unpublish', { method: 'POST', body: JSON.stringify({ id: entry.id }) }); await renderProcedurePublish(); $('#procedure-publish button')?.focus(); }
+      catch (e) { showError(e.message); b.disabled = false; b.textContent = K().unpublish; }
+    };
+    const line = el('div', '', 'k-line'); line.append(p, b); box.append(line);
+    return;
+  }
+  const off = status.publish === 'off';
+  if (off) offNotice(box);
+  const row = el('div', '', 'row');
+  const tl = el('label'); tl.append(el('span', K().title_label)); const title = el('input'); title.value = d.title || ''; title.maxLength = 200; title.required = true; tl.append(title);
+  const pl = el('label'); pl.append(el('span', K().project_optional)); const project = el('input'); project.maxLength = 120; pl.append(project);
+  const b = el('button', K().publish, 'secondary'); b.type = 'button';
+  if (off) { b.disabled = true; b.title = K().off_short; b.setAttribute('aria-describedby', 'k-proc-off'); box.querySelector('.k-off').id = 'k-proc-off'; }
+  b.onclick = async () => {
+    if (!title.value.trim()) { showError(K().title_required); title.focus(); return; }
+    b.disabled = true; b.textContent = K().publishing; showError('');
+    const body = { title: title.value.trim(), text: last.procedureMd, start, end };
+    if (project.value.trim()) body.project = project.value.trim();
+    try { await knowledgeRequest('/api/knowledge/procedures/publish', { method: 'POST', body: JSON.stringify(body) }); await renderProcedurePublish(); $('#procedure-publish button')?.focus(); }
+    catch (e) { showError(e.message); b.disabled = false; b.textContent = K().publish; }
+  };
+  row.append(tl, pl, b); box.append(row, el('p', K().draft_note, 'muted'));
 }
 
 async function loadSessions() {
@@ -174,6 +252,8 @@ async function loadProcedure() {
     last.procedure = d; renderProcedure(d);
     const md = await request('/activity/api/procedure/draft', { method: 'POST', body: JSON.stringify({ ...body, format: 'md' }) });
     $('#p-export').href = 'data:text/markdown;charset=utf-8,' + encodeURIComponent(md.text);
+    last.procedureMd = md.text;
+    await renderProcedurePublish();
   } catch (e) { showError(e.status === 409 ? t('no_activity') : e.message); }
 }
 
