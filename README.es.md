@@ -20,6 +20,7 @@ Se organiza en seis módulos independientes. Cada módulo está **apagado en el 
 | Disco | Escaneo y árbol de espacio, puntos calientes, archivos más grandes y antiguos, estadísticas por extensión, limpieza, salvaguardas de papelera y borrado permanente, scripts, división en ZIP, gestión de copias de modelos |
 
 Las interfaces nativas están en `/screen/`, `/clipboard/`, `/activity/`, `/audio/`, `/services/` y `/disk/`, y comparten el tema Hoard y el copiloto de Faustus.
+Abrir por URI: el manifiesto declara `x-family.open`, así que el hub abre un acta final (`hoard://talos/digest/meeting-<sesión>`) en su sesión de `/audio/#/sesiones/<sesión>`, y un resumen de sesión de trabajo o un procedimiento publicados (`digest/session-<id>`, `procedure/procedure-<id>`) en la página de memoria central con esa entrada marcada (`/static/knowledge.html?entry=<tipo>:<id>`).
 
 **Pantalla**
 - Captura pantallas con OCR, que se pueden buscar por texto y por parecido visual, con línea temporal, actividad por aplicación, exclusiones, modo privado y reglas de retención; puedes pausar, borrar un intervalo, importar capturas o vigilar una carpeta.

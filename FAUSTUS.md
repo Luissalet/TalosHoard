@@ -56,3 +56,7 @@ This app carries procedures from the skill library of the family's workspace for
 ## App Dock
 
 El servidor fusionado se puede enmarcar dentro del App Dock de Faustus: una navegación enmarcada (`iframe`/`frame`, solo GET) pasa la guarda cuando la página que la abre es un origen de Faustus conocido (el configurado o el que el Hub publica en su colocación). Los orígenes ajenos y los marcos `embed`/`object` se siguen rechazando. Lo cubre `tests/test_modules.py::test_dock_frames_from_a_known_faustus_origin_only`.
+
+## Abrir por URI
+
+`faustus-plugin.json` → `x-family.open` (3 patrones): `digest/meeting-<sesión>` → `/audio/#/sesiones/<sesión>` (el módulo de audio cuelga de `/audio/`; si está apagado, esa página lo dice); `digest/session-<id>` → `/static/knowledge.html?entry=project_session:<id>` y `procedure/procedure-<id>` → `/static/knowledge.html?entry=procedure:<id>` (`knowledge.js` marca esa entrada en «Lo publicado»; el texto sigue sin mostrarse). Las URI de origen (`audio-session`, `work-session`, `procedure-draft`) no abren nada concreto. Pruebas: `tests/test_open_uri.py` (usa el resolvedor real del Hub si su repo está al lado).

@@ -39,6 +39,9 @@ if (!S[lang]) lang = 'es';
 const t = (k) => S[lang][k];
 const k = (key) => KS[lang][key];
 let last = null;
+// ?entry=<kind>:<id> (what hoard://talos/digest/session-<id> and hoard://talos/procedure/procedure-<id> open): that published
+// entry is marked in the list, once, when the list first arrives.
+let markEntry = new URLSearchParams(location.search).get('entry');
 
 const showError = (m) => { $('#error').textContent = m || ''; $('#error').hidden = !m; };
 const modeName = (m) => t('mode_' + m);
@@ -66,6 +69,7 @@ function renderModes(data) {
 
 function entryRow(entry) {
   const li = el('li', '', 'k-entry');
+  li.dataset.entry = `${entry.kind}:${entry.id}`;
   li.append(el('span', t('kind')[entry.kind] || entry.kind, 'k-kind'));
   const title = el('span', '', 'k-title');
   title.append(el('span', entry.title || entry.id), el('small', entry.id));
@@ -96,6 +100,14 @@ function renderEntries(data) {
     if ((data.minutes || []).length) root.append(el('p', t('minutes_note'), 'muted'));
   }
   root.setAttribute('aria-busy', 'false');
+  if (markEntry) {
+    const target = [...root.querySelectorAll('li[data-entry]')].find((li) => li.dataset.entry === markEntry);
+    markEntry = null;
+    if (target) {
+      target.classList.add('k-marked'); target.setAttribute('aria-current', 'true'); target.tabIndex = -1;
+      target.focus({ preventScroll: true }); target.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
+  }
 }
 
 function render(data) { last = data; renderModes(data); renderCounts(data); renderEntries(data); }

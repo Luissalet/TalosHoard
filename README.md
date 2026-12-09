@@ -20,6 +20,7 @@ It is organised as six independent modules. Every module is **off on first start
 | Disk | Space scan and tree, hotspots, largest and stale files, extension statistics, cleanup, recycle-bin and permanent-deletion safeguards, scripts, ZIP splitting, model-backup management |
 
 The native interfaces live under `/screen/`, `/clipboard/`, `/activity/`, `/audio/`, `/services/` and `/disk/`, sharing the Hoard theme and the Faustus copilot.
+Open by URI: the manifest declares `x-family.open`, so the hub opens final minutes (`hoard://talos/digest/meeting-<session>`) on their session in `/audio/#/sesiones/<session>`, and a published work-session summary or procedure (`digest/session-<id>`, `procedure/procedure-<id>`) on the central memory page with that entry marked (`/static/knowledge.html?entry=<kind>:<id>`).
 
 **Screen**
 - Captures screenshots with OCR, searchable by text and by visual similarity, with a timeline, per-application activity, exclusions, a private mode and retention rules; you can pause, delete a range, import screenshots or watch a folder.
