@@ -47,7 +47,7 @@ function pinKey(pin: RecallPin): string {
 }
 
 function caseId(): string {
-  const fragment = window.location.hash.split("/")[2] ?? "";
+  const fragment = window.location.hash.split("?")[0].split("/")[2] ?? "";
   try { return decodeURIComponent(fragment); } catch { return ""; }
 }
 

@@ -191,16 +191,42 @@ function SourcesCard({ lang, t, onChanged }: { lang: Lang; t: Strings; onChanged
   );
 }
 
+const DEFAULT_MINUTES = 15;
+
+function recallAddress() {
+  const params = new URLSearchParams(location.hash.split("?", 2)[1]);
+  const minutes = Number(params.get("window"));
+  return {
+    query: params.get("q") || "",
+    at: params.get("at") || "",
+    windowMinutes: [15, 30, 60, 120].includes(minutes) ? minutes : DEFAULT_MINUTES,
+    includeDropped: params.get("discarded") === "1",
+  };
+}
+
+function pushRecallAddress(filters: ReturnType<typeof recallAddress>) {
+  const [, view, caseId] = location.hash.split("?")[0].split("/");
+  if (view === "timeline" && caseId) return;
+  const params = new URLSearchParams();
+  if (filters.query) params.set("q", filters.query);
+  if (filters.at) params.set("at", filters.at);
+  if (filters.windowMinutes !== DEFAULT_MINUTES) params.set("window", String(filters.windowMinutes));
+  if (filters.includeDropped) params.set("discarded", "1");
+  const next = "#/timeline" + (params.size ? "/?" + params.toString() : "");
+  if (location.hash !== next) history.pushState(null, "", next);
+}
+
 export function RecallTimelineView({ lang }: { lang: Lang }) {
   const t = STRINGS[lang];
-  const [at, setAt] = useState("");
-  const [windowMinutes, setWindowMinutes] = useState(15);
-  const [query, setQuery] = useState("");
+  const [initial] = useState(recallAddress);
+  const [at, setAt] = useState(initial.at);
+  const [windowMinutes, setWindowMinutes] = useState(initial.windowMinutes);
+  const [query, setQuery] = useState(initial.query);
   const [result, setResult] = useState<RecallResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [includeDropped, setIncludeDropped] = useState(false);
-  const [savedRange, setSavedRange] = useState<RecallCase | null>(null);
+  const [includeDropped, setIncludeDropped] = useState(initial.includeDropped);
+  const [search, setSearch] = useState<{ query: string; range?: RecallCase }>({ query: initial.query });
   const request = useRef(0);
 
   const loadCase = useCallback((saved: RecallCase) => {
@@ -208,16 +234,27 @@ export function RecallTimelineView({ lang }: { lang: Lang }) {
     setAt(saved.at ?? "");
     setWindowMinutes(saved.window_minutes);
     setIncludeDropped(saved.include_dropped);
-    setSavedRange(saved);
+    setSearch({ query: saved.query, range: saved });
   }, []);
 
-  // What produced the list on screen, so an assistant turn re-runs that and not whatever is half typed.
-  const shown = useRef<{ search: string | null }>({ search: null });
+  useEffect(() => {
+    const restore = () => {
+      const [, view, caseId] = location.hash.split("?")[0].split("/");
+      if (view !== "timeline" || caseId) return;
+      const filters = recallAddress();
+      setAt(filters.at);
+      setWindowMinutes(filters.windowMinutes);
+      setQuery(filters.query);
+      setIncludeDropped(filters.includeDropped);
+      setSearch({ query: filters.query });
+    };
+    window.addEventListener("hashchange", restore);
+    return () => window.removeEventListener("hashchange", restore);
+  }, []);
 
   const fetchRecall = useCallback((search: string, range?: RecallCase | null) => {
     const current = ++request.current;
     const include_dropped = includeDropped ? "true" : undefined;
-    shown.current.search = search || null;
     setLoading(true);
     setError(null);
     const response = search
@@ -232,24 +269,23 @@ export function RecallTimelineView({ lang }: { lang: Lang }) {
     });
   }, [at, windowMinutes, includeDropped]);
 
-  const runRecall = () => {
-    setSavedRange(null);
-    fetchRecall("");
+  const submit = (text: string, moment = at, minutes = windowMinutes, discarded = includeDropped) => {
+    pushRecallAddress({ query: text, at: moment, windowMinutes: minutes, includeDropped: discarded });
+    setAt(moment);
+    setWindowMinutes(minutes);
+    setIncludeDropped(discarded);
+    setSearch({ query: text });
   };
 
-  useEffect(() => {
-    fetchRecall(savedRange?.query || "", savedRange);
-  }, [fetchRecall, savedRange]);
-
-  useTurnRefresh(() => fetchRecall(shown.current.search || "", savedRange));
+  const refresh = useCallback(() => fetchRecall(search.query, search.range), [fetchRecall, search]);
+  useEffect(refresh, [refresh]);
+  useTurnRefresh(refresh);
   useEditorSnapshot(() => {
     const fields = changedFields({ at: "", window_minutes: 15, query: "", include_dropped: false }, { at, window_minutes: windowMinutes, query, include_dropped: includeDropped });
     return { kind: "recall-form", object_id: null, dirty: Object.keys(fields).length > 0, fields };
   });
 
-  const runSearch = () => {
-    fetchRecall(query.trim());
-  };
+  const runSearch = () => submit(query.trim());
 
   return (
     <div>
@@ -259,14 +295,15 @@ export function RecallTimelineView({ lang }: { lang: Lang }) {
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", marginBottom: 10 }}>
           <label style={{ fontSize: 13, color: "var(--text-muted)" }}>
             {t.recall_at}{" "}
-            <input type="text" placeholder="16:00 / ayer / -2h" value={at} onChange={(e) => setAt(e.target.value)} style={{ width: 140 }} />
+            <input type="text" placeholder="16:00 / ayer / -2h" value={at} onChange={(e) => setAt(e.target.value)}
+              onKeyDown={(event) => { if (event.key === "Enter") submit(""); }} style={{ width: 140 }} />
           </label>
-          <button className="btn btn-ghost" onClick={() => { setSavedRange(null); setAt(""); }}>
+          <button className="btn btn-ghost" onClick={() => { setQuery(""); submit("", ""); }}>
             {t.recall_now}
           </button>
           <label style={{ fontSize: 13, color: "var(--text-muted)" }}>
             {t.recall_window}{" "}
-            <select value={windowMinutes} onChange={(e) => setWindowMinutes(Number(e.target.value))}>
+            <select value={windowMinutes} onChange={(e) => submit(search.query, at, Number(e.target.value))}>
               {[15, 30, 60, 120].map((m) => (
                 <option key={m} value={m}>
                   ±{m}m
@@ -275,9 +312,10 @@ export function RecallTimelineView({ lang }: { lang: Lang }) {
             </select>
           </label>
           <label style={{ fontSize: 13, color: "var(--text-muted)" }}>
-            <input type="checkbox" checked={includeDropped} onChange={(e) => setIncludeDropped(e.target.checked)} /> {t.recall_show_dropped}
+            <input type="checkbox" checked={includeDropped} onChange={(e) => submit(search.query, at, windowMinutes, e.target.checked)} /> {t.recall_show_dropped}
           </label>
-          <button className="btn btn-ghost" onClick={runRecall} title={lang === "es" ? "Actualizar" : "Refresh"}>
+          <button className="btn btn-ghost" onClick={() => submit("")}
+            aria-label={lang === "es" ? "Actualizar intervalo" : "Refresh time window"}>
             <RefreshCw size={14} />
           </button>
         </div>
@@ -306,7 +344,10 @@ export function RecallTimelineView({ lang }: { lang: Lang }) {
         )}
       </div>
 
-      {error && <EmptyState title={t.load_error} body={error} />}
+      {error && <div>
+        <EmptyState title={t.load_error} body={error} />
+        <button className="btn btn-ghost" onClick={refresh}>{lang === "es" ? "Reintentar" : "Retry"}</button>
+      </div>}
       <RecallCasePanel
         lang={lang}
         result={result}
@@ -319,7 +360,7 @@ export function RecallTimelineView({ lang }: { lang: Lang }) {
       {!error && <RecallItemsList result={result} lang={lang} t={t} />}
 
       <div style={{ marginTop: 16 }}>
-        <SourcesCard lang={lang} t={t} onChanged={runRecall} />
+        <SourcesCard lang={lang} t={t} onChanged={refresh} />
       </div>
     </div>
   );

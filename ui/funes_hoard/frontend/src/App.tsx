@@ -104,6 +104,10 @@ export default function App() {
     else setRoute(next);
   }, []);
 
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
   const t = STRINGS[lang];
   const today = isoDay(new Date());
   const yesterday = isoDay(new Date(Date.now() - 86400000));
