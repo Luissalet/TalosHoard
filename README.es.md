@@ -42,6 +42,7 @@ Abrir por URI: el manifiesto declara `x-family.open`, así que el hub abre un ac
 - **Reunión a requisitos**: cada frase se corta en cláusulas y se etiqueta con reglas lingüísticas en español e inglés como compromiso firme (responsable, contraparte y día solo cuando las palabras lo dicen), propuesta, pregunta abierta, decisión o requisito, cada una con la pista exacta y el segmento de audio de origen. «Podríamos», «quizá» y todo condicional son propuestas, nunca compromisos. Los elementos pueden vincularse a una referencia de encargo y exportarse como Markdown, JSON o como compromisos para la app de personas.
 - Un banco de transcripción ejecuta grabaciones con guion conocido por el motor configurado y puntúa palabras encontradas, lado correcto, eco filtrado y líneas inventadas.
 - **Buscar en esta sesión** busca dentro de una sola sesión.
+- En **Reuniones y procedimientos**, puedes enviar a People los compromisos firmes de la sesión, ver cuántos se importaron o quedaron por revisar y abrir los elementos creados.
 
 **Servicios**
 - Comprobaciones de salud, incidencias con causas probables, registros, historial de GPU y VRAM, disponibilidad, políticas de reinicio, lista de vigilancia, detección de reinicios y un registro de auditoría de las llamadas de agentes.

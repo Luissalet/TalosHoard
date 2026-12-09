@@ -13,6 +13,7 @@ from funes_hoard.hoard_link.agentkit import Empty, Tool, ann as _ann
 
 from .export import FORMATS, hms, render
 from .importer import ALLOWED_EXT, MAX_UPLOAD_BYTES
+from .commitment_transfer import transfer_commitments
 from .minutes import family_view
 from .services import Services
 from .timeparse import TIME_HELP, iso_local, parse_bound
@@ -122,6 +123,12 @@ class RequirementsArgs(BaseModel):
     language: Literal["auto", "es", "en"] = Field("auto", description="Rule set to apply. auto applies both, so mixed Spanish/English meetings work.")
     locale: Literal["es", "en"] = Field("es", description="Language of the Markdown headings (format md).")
     engagement_ref: str | None = Field(None, max_length=200, description="Keep only the items linked to this engagement or reference id.")
+
+
+class CommitmentTransferArgs(BaseModel):
+    session_id: str
+    min_confidence: float = 0.0
+    language: Literal["auto", "es", "en"] = "auto"
 
 
 class RequirementLinkArgs(BaseModel):
@@ -310,6 +317,10 @@ def run_chapters(svc: Services, a: ChaptersArgs):
     return result
 
 
+def run_commitment_transfer(svc: Services, a: CommitmentTransferArgs):
+    return transfer_commitments(svc.requirements, a.session_id, min_confidence=a.min_confidence, language=a.language)
+
+
 def run_requirements(svc: Services, a: RequirementsArgs):
     _require(svc, a.session_id)
     options = {"lang": a.language, "min_confidence": a.min_confidence, "kinds": a.kinds, "engagement_ref": a.engagement_ref}
@@ -460,6 +471,10 @@ TOOLS: list[Tool] = [
     Tool("transcribe_cancel", "Cancel a transcription job started with transcribe_file (idempotent).\nA finished job is left as it is and its own status returned.\nSinónimos: cancelar la transcripción, parar el trabajo.", TranscribeCancelArgs, _ann(False, False, True), run_transcribe_cancel),
     Tool("scribe_chapters", "Chapters of a meeting: where each topic starts, with a short title. Capítulos.\nWrites (or returns the stored) chapters of a transcribed meeting with the global language model, without tools, and cleans them in code: every start is a real transcript line, sorted, at least a minute apart, 2 to 12 of them, titles of up to six words in the transcript's language. Returns {status, chapters [{t, start_s, title}]}; status: ready | no_model | not_ready | no_speech | too_short (under 3 minutes) | error. regenerate=true replaces the stored ones.\nSinónimos: capítulos, índice de la reunión, por temas, temas de la reunión, marcas de tiempo, de qué se habló y cuándo, dividir la reunión.", ChaptersArgs, _ann(False, False, True), run_chapters),
     Tool("scribe_requirements", "Commitments, proposals, open questions, decisions and requirements of a meeting, by plain rules. Requisitos y pendientes de la reunión.\nClassifies every sentence of a transcript with Spanish and English linguistic rules (modals, conditionals, interrogatives, explicit decision markers), no model: commitment (firm, with owner and due day when the words say them), proposal (podríamos, could, maybe, intentaré, conditionals: never firm), question (open, with who must answer), decision (agreed) and requirement (what the deliverable must do). Each item has the exact cue, the rule, a confidence and the segment (start/end seconds and transcript text) to play back. format md returns a Markdown report; format commitments returns only the firm commitments in the shape other apps import, with the rest as rejected and why. Deterministic and read-only.\nSinónimos: compromisos de la reunión, preguntas abiertas, qué hay que hacer, qué se decidió, requisitos del cliente, propuestas, pendientes de la reunión, acta de requisitos", RequirementsArgs, _ann(True, False, True), run_requirements),
+    Tool("scribe_commitments_send", "Send the firm commitments of a meeting to the family address book / "
+         "Envía los compromisos firmes de una reunión. Returns imported, queued, duplicate and rejected "
+         "counts, plus deep links to the new items. Retrying uses the same source references.",
+         CommitmentTransferArgs, _ann(False, False, True), run_commitment_transfer),
     Tool("scribe_requirement_link", "Tie a requirement or decision of a meeting to a deliverable or decision id of an engagement. Vincular requisito.\nStores a free external reference (ticket, document, clause) for an item id from scribe_requirements; remove=true deletes it. Only requirements and decisions can be linked. Idempotent. No CRM: the reference is just text.\nSinónimos: vincular requisito, enlazar con entregable, asociar decisión, referencia del encargo", RequirementLinkArgs, _ann(False, False, True), run_requirement_link),
     Tool("scribe_echo_check", "Find (and optionally remove) microphone lines that are the other side's audio coming back. Eco.\nIn a two-track recording the speakers play the other side and the microphone hears it again, so the same sentence appears under «yo». Lists those lines: ≥60 % of their sound over system audio and at least twice as quiet, or the same words as the other track within two seconds. apply=true deletes them from the stored transcript (not undoable).\nSinónimos: eco, duplicado, se oye dos veces, lo repite, altavoces, limpiar la transcripción, línea repetida del micrófono.", EchoCheckArgs, _ann(False, True, True), run_echo_check),
     Tool("scribe_bench", "Measure the transcription engine on hard recordings (overlap, echo, music, silence). Banco de pruebas.\nRuns the configured engine through the app's own path over four synthetic calls with a known script and scores found words, right side of the call, leaked echo, invented lines and seconds, also without the echo clean-up. Returns {job_id, status}; with wait_s (max 150) waits. Poll scribe_bench_status. It uses the transcription lane for a minute or two.\nSinónimos: banco de transcripción, medir whisper, probar el motor, calidad de la transcripción, evaluar el reconocimiento.", BenchArgs, _ann(False, False, False), run_bench),

@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/static/analysis.css">
   <link rel="stylesheet" href="/static/knowledge.css">
   <script type="module" src="/static/analysis.js"></script>
+  <script type="module" src="/static/commitment-transfer.js"></script>
 </head>
 <body>
   <aside class="sidebar">
@@ -33,7 +34,10 @@
         <button type="button" class="secondary" id="load-meeting" data-i18n="read">Leer</button>
         <a class="secondary-link" id="export-md" href="#" download="requisitos.md" data-i18n="export_md">Exportar Markdown</a>
         <a class="secondary-link" id="export-json" href="#" download="requisitos.json" data-i18n="export_json">Exportar JSON</a>
-        <a class="secondary-link" id="export-commitments" href="#" download="compromisos-talos.json" data-i18n="export_commitments">Compromisos firmes (para importar)</a></div>
+        <a class="secondary-link" id="export-commitments" href="#" download="compromisos-talos.json" data-i18n="export_commitments">Compromisos firmes (para importar)</a>
+        <button type="button" class="secondary" id="send-commitments">Enviar compromisos a People</button></div>
+      <p id="commitments-transfer-status" class="muted" role="status" hidden></p>
+      <ul id="commitments-transfer-links" hidden></ul>
       <p id="meeting-summary" class="muted"></p>
       <p id="meeting-knowledge" class="k-minutes" role="status" hidden></p>
       <div id="meeting-items"></div>

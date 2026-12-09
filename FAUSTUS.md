@@ -24,6 +24,8 @@
 - Los requisitos y decisiones se vinculan a un entregable o decisión con una referencia externa libre (no hay CRM).
 - Exporta Markdown, JSON y `commitments` (formato `talos.commitment/1`, que People importa con `commitments_import_talos`).
 
+En **Reuniones y procedimientos**, «Enviar compromisos a People» llama a la importación de compromisos a través del Hub. Faustus lo ejecuta con `scribe_commitments_send`. La API ofrece `POST /audio/api/sessions/<id>/requirements/transfer`. El resultado da recuentos de importados, pendientes de revisión, duplicados y rechazados, con las direcciones de los nuevos compromisos. People deduplica por referencia de origen al reintentar.
+
 ## Procedimiento desde pantalla
 - Pasos: cambios de aplicación, formularios, copiar y pegar, clics, archivos, cada uno con su evidencia (eventos y captura más cercana).
 - Entradas con nombre; los valores que parecen secretos se enmascaran en toda la salida.

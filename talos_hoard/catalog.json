@@ -3369,6 +3369,45 @@
     "module": "audio"
   },
   {
+    "name": "scribe_commitments_send",
+    "description": "Send the firm commitments of a meeting to the family address book / Envía los compromisos firmes de una reunión. Returns imported, queued, duplicate and rejected counts, plus deep links to the new items. Retrying uses the same source references.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "properties": {
+        "session_id": {
+          "title": "Session Id",
+          "type": "string"
+        },
+        "min_confidence": {
+          "default": 0.0,
+          "title": "Min Confidence",
+          "type": "number"
+        },
+        "language": {
+          "default": "auto",
+          "enum": [
+            "auto",
+            "es",
+            "en"
+          ],
+          "title": "Language",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id"
+      ],
+      "title": "CommitmentTransferArgs",
+      "type": "object"
+    },
+    "module": "audio"
+  },
+  {
     "name": "scribe_requirement_link",
     "description": "Tie a requirement or decision of a meeting to a deliverable or decision id of an engagement. Vincular requisito.\nStores a free external reference (ticket, document, clause) for an item id from scribe_requirements; remove=true deletes it. Only requirements and decisions can be linked. Idempotent. No CRM: the reference is just text.\nSinónimos: vincular requisito, enlazar con entregable, asociar decisión, referencia del encargo",
     "annotations": {

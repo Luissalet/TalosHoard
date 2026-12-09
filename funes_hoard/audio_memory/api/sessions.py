@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from ..audio.wav import peaks as compute_peaks, read_wav
+from ..commitment_transfer import transfer_commitments
 from ..export import FORMATS, MIME, render
 from ..importer import MAX_UPLOAD_BYTES
 from ..minutes import render_minutes_md
@@ -150,6 +151,21 @@ def get_requirements(request: Request, session_id: str, format: str = Query("jso
         if format == "commitments":
             return svc.requirements.importable_commitments(session_id, lang=language, min_confidence=min_confidence)
         return svc.requirements.analyze(session_id, lang=language, min_confidence=min_confidence, kinds=wanted, engagement_ref=engagement_ref)
+    except (LookupError, ValueError) as error:
+        raise _lookup(error) from error
+
+
+class CommitmentTransferBody(BaseModel):
+    min_confidence: float = 0.0
+    language: Literal["auto", "es", "en"] = "auto"
+
+
+@router.post("/{session_id}/requirements/transfer")
+def send_requirements(request: Request, session_id: str, body: CommitmentTransferBody):
+    svc = services(request)
+    require_session(svc, session_id)
+    try:
+        return transfer_commitments(svc.requirements, session_id, min_confidence=body.min_confidence, language=body.language)
     except (LookupError, ValueError) as error:
         raise _lookup(error) from error
 

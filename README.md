@@ -42,6 +42,7 @@ Open by URI: the manifest declares `x-family.open`, so the hub opens final minut
 - **Meeting to requirements**: every sentence is cut into clauses and labelled by Spanish and English linguistic rules as a firm commitment (owner, counterpart and due day only when the words say them), proposal, open question, decision or requirement, each with the exact cue and the source audio segment. "Could", "maybe" and every conditional are proposals, never commitments. Items can be tied to an engagement reference and exported as Markdown, JSON or as commitments for the people app.
 - A transcription bench runs recordings with a known script through the configured engine and scores found words, correct side, leaked echo and invented lines.
 - **Buscar en esta sesión** searches within one session.
+- In **Meetings and procedures**, send the session's firm commitments to People, see the imported and review counts, and open the created items.
 
 **Services**
 - Health checks, incidents with probable causes, logs, GPU and VRAM history, uptime, restart policies, a watch list, reboot detection and an audit trail of agent calls.
