@@ -9,6 +9,8 @@
 - El catálogo de `/api/agent/tools` pasa a 107 herramientas.
 - En Disco, la carpeta actual y el espacio libre de la barra de rutas seleccionan la ruta completa para copiarla con `Ctrl+C`.
 
+La portada **Funciones** enlaza las investigaciones y sesiones recientes de los módulos activos. Usa las listas de la API de Actividad y Audio para abrir el elemento directamente.
+
 ## Voz a texto de respaldo
 - Dos motores: faster-whisper (el preciso, GPU cuando la hay) y Whistle, un modelo de unos 17 MB que reconoce español, inglés, alemán, francés, italiano, neerlandés y polaco en CPU en décimas de segundo por audio corto.
 - En Ajustes, «Motor» elige `auto`, `whisper` o `whistle`; `auto` usa faster-whisper y pasa a Whistle cuando no puede cargarse. «Whistle para audios cortos» fija los segundos por debajo de los cuales se transcribe con Whistle primero (0 = solo como respaldo).

@@ -40,4 +40,12 @@ footer { margin-top: 44px; }
 footer h2 { font-size: 16px; margin: 0 0 10px; font-weight: 600; }
 footer p { font-size: 13px; margin-bottom: 6px; }
 @media (max-width: 650px) { header { padding: 16px 20px; min-height: 76px; gap: 16px; } .wordmark { font-size: 18px; gap: 8px; } header > a:last-child { font-size: 12px; } main { padding: 34px 22px; } h1 { font-size: 30px; } .title-row { align-items: flex-start; flex-direction: column; gap: 18px; } .secondary { font-size: 14px; } .module { gap: 10px; } .module h2 { font-size: 19px; } .origin { display: block; margin: 4px 0 0; } .controls { align-items: flex-end; flex-direction: column-reverse; justify-content: center; gap: 8px; } .switch { gap: 6px; } .module p { font-size: 13px; } footer { margin-top: 32px; } }
+.quick-access:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 28px; margin-bottom: 20px; }
+.quick-access > div { border-top: 1px solid var(--border); padding-top: 12px; min-width: 0; overflow-wrap: anywhere; }
+.quick-access h2 { font-size: 16px; margin: 0 0 6px; }
+.quick-access p { font-size: 13px; color: var(--muted); margin: 0 0 6px; }
+.quick-access p:empty, .quick-access ul:empty { display: none; }
+.quick-access ul { padding-left: 18px; margin-block: 4px 8px; }
+.quick-access a { color: var(--accent); text-underline-offset: 3px; }
+@media (max-width: 550px) { .quick-access:not([hidden]) { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .switch-thumb { transition: none; } }

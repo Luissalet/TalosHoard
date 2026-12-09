@@ -8,6 +8,8 @@ Talos's Hoard registra lo que ocurre en tu PC y responde preguntas sobre ello: q
 
 Se organiza en seis módulos independientes. Cada módulo está **apagado en el primer arranque**: abrir la app o descubrir sus herramientas MCP no inicia ningún recolector, vigilante, modelo ni escáner. Un interruptor explícito activa un módulo; desactivarlo detiene sus procesos antes de cerrar su base de datos. Tus elecciones se conservan. El portapapeles puede funcionar mientras la captura de pantalla, la actividad y el audio siguen apagados.
 
+La portada de Funciones enlaza directamente las investigaciones y sesiones recientes de los módulos activos.
+
 ## Módulos y qué hacen
 
 | Módulo | Qué cubre |

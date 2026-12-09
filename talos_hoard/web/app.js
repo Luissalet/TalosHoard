@@ -20,6 +20,59 @@ async function request(path, init = {}) {
 
 function showError(message) { error.textContent = message; error.hidden = !message; }
 
+let quickRefresh = 0;
+const quickSources = {
+  activity: {
+    path: '/activity/api/recall/cases', field: 'items', name: 'Actividad',
+    title: item => item.name, href: item => '/activity/#/timeline/' + encodeURIComponent(item.id),
+  },
+  audio: {
+    path: '/audio/api/sessions?limit=3', field: 'sessions', name: 'Audio',
+    title: item => item.title || 'Sesión sin título', href: item => '/audio/#/sesiones/' + encodeURIComponent(item.id),
+  },
+};
+
+function refreshQuickAccess(modules) {
+  const requestId = ++quickRefresh;
+  document.querySelector('#quick-access').hidden = false;
+  for (const [key, source] of Object.entries(quickSources)) {
+    const group = document.querySelector('#quick-' + key);
+    const status = group.querySelector('p');
+    const items = group.querySelector('ul');
+    const browse = group.querySelector('a');
+    const enabled = modules.find(module => module.id === key)?.enabled;
+    items.replaceChildren();
+    browse.hidden = !enabled;
+    if (!enabled) {
+      status.textContent = 'Activa ' + source.name + ' en Funciones.';
+      continue;
+    }
+    const load = async () => {
+      status.textContent = 'Cargando…';
+      try {
+        const response = await request(source.path);
+        if (quickRefresh !== requestId) return;
+        const rows = response[source.field].slice(0, 3);
+        status.textContent = rows.length ? '' : 'Todavía no hay elementos.';
+        for (const item of rows) {
+          const link = element('a', source.title(item));
+          link.href = source.href(item);
+          const row = element('li');
+          row.append(link);
+          items.append(row);
+        }
+      } catch {
+        if (quickRefresh !== requestId) return;
+        const retry = element('button', 'Reintentar', 'secondary');
+        retry.type = 'button';
+        retry.onclick = load;
+        status.replaceChildren('No se han podido cargar. ', retry);
+      }
+    };
+    void load();
+  }
+}
+
 function render(data) {
   document.querySelector('#brand').textContent = data.name;
   document.title = data.name;
@@ -56,6 +109,7 @@ function render(data) {
     controls.append(open, toggle); row.append(content, controls); list.append(row);
   }
   list.setAttribute('aria-busy', 'false');
+  refreshQuickAccess(data.modules);
 }
 
 async function refresh() {

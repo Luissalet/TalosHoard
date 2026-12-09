@@ -8,6 +8,8 @@ Talos's Hoard records what happens on your PC and answers questions about it: wh
 
 It is organised as six independent modules. Every module is **off on first start**: opening the app or discovering its MCP tools starts no collector, watcher, model or scanner. An explicit switch enables a module; disabling it stops its workers before closing its database. Your choices persist. Clipboard can run while screen capture, activity and audio stay off.
 
+The Functions page links directly to recent investigations and audio sessions from active modules.
+
 ## Modules and what they do
 
 | Module | What it covers |
