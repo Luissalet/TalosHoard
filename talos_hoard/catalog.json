@@ -4479,6 +4479,38 @@
     "module": "disk"
   },
   {
+    "name": "disk_compare_scans",
+    "description": "Compare the current disk scan with its saved reference / Compara escaneos. Returns size changes at the scanned root, by first-level folder and by extension.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "module": "disk"
+  },
+  {
+    "name": "disk_save_scan_reference",
+    "description": "Save the current scan as the comparison reference for this root / Guarda el escaneo de referencia.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "module": "disk"
+  },
+  {
     "name": "disk_dir",
     "description": "Contents of a scanned folder, biggest first, with junk tags. Keywords: carpeta, qué hay dentro, listar.\nEach entry has size, file count, share of the parent, last modified date and, when the catalog knows the folder, what it is and whether it is safe to delete. Files are listed live so the view is always current.",
     "inputSchema": {

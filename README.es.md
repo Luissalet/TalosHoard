@@ -50,6 +50,8 @@ Abrir por URI: el manifiesto declara `x-family.open`, así que el hub abre un ac
 **Disco**
 - Escaneos con árbol y mapa de árbol (navegable con teclado), puntos calientes, archivos más grandes y antiguos, un catálogo de basura, búsqueda de archivos, explicación de carpetas, scripts de limpieza, borrado a la papelera o permanente con salvaguardas, división en ZIP y gestión de copias de modelos.
 
+- **Comparar escaneos** guarda una referencia para cada carpeta raíz y compara un escaneo posterior por tamaño total, carpetas de primer nivel y extensiones. Permite abrir una carpeta que sigue presente desde la lista de cambios.
+
 **Recuerdo entre módulos**
 - El recuerdo consulta pantalla, portapapeles y audio a la vez dentro de este proceso.
 - En **Actividad → Recuerdo**, guarda una búsqueda o intervalo como investigación con nombre, notas y evidencias fijadas. Ábrela desde la lista o su dirección directa para repetir la consulta y saltar a un resultado fijado.

@@ -16,6 +16,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 
 from . import __version__
 from . import agent as agentmod
+from . import comparison
 from . import junk as junkmod
 from . import ollama_backups
 from . import scanner as scanmod
@@ -235,6 +236,11 @@ def _detach_file(path, size):
 
 
 # --------------------------------------------------------------- endpoints
+
+def api_scan_comparison(save=False):
+    with ST.lock:
+        return comparison.compare(data_dir(), ST.scanner, save=save)
+
 
 def api_drives():
     quick = []
@@ -753,6 +759,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(api_drives())
         if p == "/api/progress":
             return self._json(api_progress())
+        if p == "/api/scan/comparison":
+            return self._json(api_scan_comparison())
         if p == "/api/dir":
             return self._json(api_dir(unquote(one("path"))))
         if p == "/api/hotspots":
@@ -814,6 +822,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(api_script(body.get("paths", [])))
         if p == "/api/open":
             return self._json(api_open(body.get("path", "")))
+        if p == "/api/scan/comparison/reference":
+            return self._json(api_scan_comparison(save=True))
         if p in ("/api/zip/plan", "/api/zip/split", "/api/zip/cancel"):
             if p == "/api/zip/plan":
                 out = api_zip_plan(body)

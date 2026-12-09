@@ -196,6 +196,26 @@ td.selcell:hover{background:var(--hoard-elevated);box-shadow:inset 2px 0 0 var(-
 .mini{height:6px;background:var(--hoard-sunken);border-radius:3px;overflow:hidden;margin-top:8px}
 .mini i{display:block;height:100%}
 
+#p-comparison { padding: 16px; }
+#p-comparison h2 { margin: 0; }
+#p-comparison section { margin-top: 20px; }
+.comparison-rows { list-style: none; padding: 0; max-width: 760px; }
+.comparison-rows li {
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.comparison-rows li > :first-child { justify-self: start; text-align: left; overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
+#comparisonTab { border: 0; box-shadow: none; }
+@media (max-width: 620px) {
+  #main > header { flex-wrap: wrap; padding: 8px 12px; }
+  #main > header #filter { flex: 1 1 120px; min-width: 0; }
+  #rootinfo { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+}
+
 /* treemap */
 #tm{position:relative;margin:12px;height:calc(100vh - 250px);min-height:320px;
   background:var(--hoard-sunken);border:1px solid var(--line);border-radius:10px;overflow:hidden}
@@ -368,6 +388,7 @@ button.primary:hover{background:var(--hoard-accent-strong);border-color:var(--ho
       <div class="tab" data-t="junk">Basura detectada <b id="njunk"></b></div>
       <div class="tab" data-t="files">Ficheros grandes</div>
       <div class="tab" data-t="types">Por tipo</div>
+      <button type="button" class="tab" data-t="comparison" id="comparisonTab">Comparar escaneos</button>
       <div class="tab" data-t="stale">Sin tocar</div>
       <div class="tab" data-t="zip" id="tabZip">Partir en ZIPs</div>
       <div class="tab" data-t="ollama" id="tabOllama">Copias de Ollama</div>
@@ -390,6 +411,7 @@ button.primary:hover{background:var(--hoard-accent-strong);border-color:var(--ho
       <div class="pane" id="p-junk"></div>
       <div class="pane" id="p-files"></div>
       <div class="pane" id="p-types"></div>
+      <div class="pane" id="p-comparison"></div>
       <div class="pane" id="p-stale"></div>
     </div>
 
@@ -623,6 +645,7 @@ async function poll() {
     go(S.back || S.root, true);
     S.back = null;
     warmTabs();
+    if (S.tab === "comparison") renderComparison();
     return;
   }
   pollTimer = setTimeout(poll, 350);
@@ -813,9 +836,100 @@ $$('.tab').forEach(t => t.onclick = () => {
   if (S.tab === 'junk') renderJunk();
   if (S.tab === 'files') renderFiles();
   if (S.tab === 'types') renderTypes();
+  if (S.tab === 'comparison') renderComparison();
   if (S.tab === 'stale') renderStale();
   if (S.tab === 'tree') renderTree();
 });
+
+const comparisonEnglish = !navigator.language.toLowerCase().startsWith('es');
+const comparisonCopy = comparisonEnglish ? {
+  tab: 'Compare scans', load: 'Comparing scans…', error: 'Could not load the comparison.',
+  retry: 'Retry', save: 'Save as reference', update: 'Set current scan as reference',
+  missing: 'Save this scan as a reference, then scan the same folder again to see what changed.',
+  noScan: 'Complete a scan to compare disk usage.', equal: 'No size changes.',
+  dates: 'Reference and current scan', folders: 'Top-level folders', files: 'Files at the root',
+  extensions: 'Extensions', removed: 'Removed',
+} : {
+  tab: 'Comparar escaneos', load: 'Comparando escaneos…', error: 'No se ha podido cargar la comparación.',
+  retry: 'Reintentar', save: 'Guardar como referencia', update: 'Usar este escaneo como referencia',
+  missing: 'Guarda este escaneo como referencia y vuelve a escanear la misma carpeta para ver los cambios.',
+  noScan: 'Completa un escaneo para comparar el espacio en disco.', equal: 'Sin cambios de tamaño.',
+  dates: 'Escaneo de referencia y actual', folders: 'Carpetas del primer nivel', files: 'Archivos en la raíz',
+  extensions: 'Extensiones', removed: 'Eliminado',
+};
+$('#comparisonTab').textContent = comparisonCopy.tab;
+
+function comparisonElement(tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  return node;
+}
+
+function comparisonButton(label, action) {
+  const button = comparisonElement('button', label);
+  button.type = 'button';
+  button.onclick = action;
+  return button;
+}
+
+function byteDelta(size) {
+  return (size > 0 ? '+' : size < 0 ? '−' : '') + fb(Math.abs(size));
+}
+
+function comparisonRows(title, rows) {
+  const section = document.createElement('section');
+  const heading = rows.length > 30 ? title + ' · 30 / ' + rows.length : title;
+  section.append(comparisonElement('h3', heading));
+  if (!rows.length) {
+    section.append(comparisonElement('p', comparisonCopy.equal));
+    return section;
+  }
+  const list = document.createElement('ul');
+  list.className = 'comparison-rows';
+  for (const row of rows.slice(0, 30)) {
+    const item = document.createElement('li');
+    const label = row.name + (row.present === false ? ' · ' + comparisonCopy.removed : '');
+    item.append(row.path ? comparisonButton(label, () => goto(row.path)) : comparisonElement('span', label),
+                comparisonElement('strong', byteDelta(row.delta)));
+    list.append(item);
+  }
+  section.append(list);
+  return section;
+}
+
+async function renderComparison(save = false) {
+  const el = $('#p-comparison');
+  const status = comparisonElement('p', comparisonCopy.load);
+  status.setAttribute('role', 'status');
+  el.replaceChildren(status);
+  try {
+    const data = save ? await post('/api/scan/comparison/reference') : await get('/api/scan/comparison');
+    if (data.error) throw new Error(data.error);
+    if (data.state === 'no_scan') {
+      status.textContent = comparisonCopy.noScan;
+      return;
+    }
+    const saveButton = comparisonButton(data.state === 'no_reference' ? comparisonCopy.save : comparisonCopy.update,
+                                        () => renderComparison(true));
+    if (data.state === 'no_reference') {
+      status.textContent = comparisonCopy.missing;
+      el.append(saveButton);
+      return;
+    }
+    const date = ts => new Date(ts * 1000).toLocaleString(comparisonEnglish ? 'en-GB' : 'es-ES');
+    status.textContent = comparisonCopy.dates + ' · ' + date(data.reference_finished) + ' → ' + date(data.current_finished);
+    el.append(comparisonElement('h2', byteDelta(data.delta)),
+              comparisonElement('p', fb(data.before) + ' → ' + fb(data.after)), saveButton,
+              comparisonRows(comparisonCopy.folders, [
+                ...(data.root_files_delta ? [{name: comparisonCopy.files, delta: data.root_files_delta}] : []),
+                ...data.folders,
+              ]),
+              comparisonRows(comparisonCopy.extensions, data.extensions));
+  } catch {
+    status.textContent = comparisonCopy.error;
+    el.append(comparisonButton(comparisonCopy.retry, () => renderComparison(save)));
+  }
+}
 
 async function need(key, url) {
   if (!S.loaded[key]) S.loaded[key] = await get(url);

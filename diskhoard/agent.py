@@ -72,6 +72,13 @@ CATALOG = [
           "Cheap to call. Says whether a scan is running, how many files and bytes it has seen, and when "
           "done the root, total size, file and folder counts.",
           idempotent=True),
+    _tool("disk_compare_scans",
+          "Compare the current disk scan with its saved reference / Compara escaneos. "
+          "Returns size changes at the scanned root, by first-level folder and by extension.",
+          idempotent=True),
+    _tool("disk_save_scan_reference",
+          "Save the current scan as the comparison reference for this root / Guarda el escaneo de referencia.",
+          read_only=False),
     _tool("disk_dir",
           "Contents of a scanned folder, biggest first, with junk tags. Keywords: carpeta, qué hay dentro, listar.\n"
           "Each entry has size, file count, share of the parent, last modified date and, when the "
@@ -542,6 +549,12 @@ class Agent:
         return sc, None
 
     # ---- herramientas
+    def t_disk_compare_scans(self):
+        return self.srv.api_scan_comparison()
+
+    def t_disk_save_scan_reference(self):
+        return self.srv.api_scan_comparison(save=True)
+
     def t_disk_drives(self):
         d = self.srv.api_drives()
         for dr in d["drives"]:

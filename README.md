@@ -50,6 +50,8 @@ Open by URI: the manifest declares `x-family.open`, so the hub opens final minut
 **Disk**
 - Scans with a tree and treemap (keyboard navigable), hotspots, largest and stale files, a junk catalogue, find files, folder explanations, cleanup scripts, deletion to the recycle bin or permanent with safeguards, ZIP splitting and management of model backups.
 
+- **Compare scans** saves a reference per scanned root and compares later scans by total size, top-level folder and file extension. Open an existing folder directly from the changes list.
+
 **Cross-module recall**
 - Recall queries screen, clipboard and audio together inside this process.
 - In **Activity → Recall**, save a search or time window as a named investigation with notes and pinned evidence. Reopen it from the list or its direct address to run the same query and jump to a pinned result.
