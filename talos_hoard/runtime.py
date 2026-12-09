@@ -7,8 +7,11 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import secrets
+import time
 from contextlib import AsyncExitStack, asynccontextmanager
+from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -138,14 +141,39 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
         for module in modules.values():
             module.factory = build_native
 
+    # Curated summaries, procedures and finished minutes for the family's central memory (OFF by default).
+    knowledge = None
+    if product == "talos":
+        from .knowledge import TOOLS as KNOWLEDGE_TOOLS, TOOL_NAMES as KNOWLEDGE_NAMES
+        from .knowledge import KnowledgeError, KnowledgePublisher, default_id, export_dir_for, make_scope, utc_iso
+
+        audio_dir = modules["audio"].data_dir
+        knowledge = KnowledgePublisher(data_dir, export_dir_for(data_dir, audio_dir), audio_dir=audio_dir,
+                                       mode=(saved.get("knowledge") or {}).get("publish", "off"),
+                                       on_change=lambda: persist())
+
     def persist():
         payload = {"enabled": [k for k, m in modules.items() if m.desired], "data_paths": paths}
+        if knowledge is not None:
+            payload["knowledge"] = {"publish": knowledge.mode}
         temp = settings_path.with_suffix(".tmp")
         temp.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
         temp.replace(settings_path)
 
+    async def knowledge_loop():
+        # Push mode only: replay the knowledge outbox and send meeting minutes that became final.
+        interval = max(5.0, float(os.environ.get("TALOS_KNOWLEDGE_TICK_S", "60") or 60))
+        while True:
+            await asyncio.sleep(interval)
+            if knowledge.mode == "push":
+                try:
+                    await asyncio.to_thread(knowledge.tick)
+                except Exception:  # noqa: BLE001 - the next tick retries; the health block shows the last error
+                    pass
+
     @asynccontextmanager
     async def lifespan(app):
+        ticker = None
         try:
             for key in saved.get("enabled", []):
                 if key in modules:
@@ -153,8 +181,13 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
                         await modules[key].set_enabled(True)
                     except Exception:
                         pass  # The dashboard displays the module's error; others remain usable.
+            if knowledge is not None:
+                ticker = asyncio.create_task(knowledge_loop())
             yield
         finally:
+            if ticker is not None:
+                ticker.cancel()
+                await asyncio.gather(ticker, return_exceptions=True)
             for module in reversed(list(modules.values())):
                 if module.app is not None:
                     await module.set_enabled(False)
@@ -163,6 +196,7 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
     app.state.modules = modules
     app.state.token = token
     app.state.data_dir = data_dir
+    app.state.knowledge = knowledge
 
     @app.middleware("http")
     async def local_request_guard(request, call_next):
@@ -200,8 +234,11 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
 
     @app.get("/api/health")
     async def health():
-        return {"service": product + "-hoard", "name": name, "version": "1.0.0", "status": "healthy",
+        body = {"service": product + "-hoard", "name": name, "version": "1.0.0", "status": "healthy",
                 "modules": [m.status() for m in modules.values()]}
+        if knowledge is not None:
+            body["knowledge"] = await asyncio.to_thread(knowledge.status)
+        return body
 
     @app.get("/api/modules")
     async def module_list():
@@ -246,7 +283,8 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
 
     @app.get("/api/agent/tools")
     async def tools():
-        return {"service": product + "-hoard", "tools": controls + [{k: v for k, v in t.items() if k != "module"} for t in catalog],
+        extra = KNOWLEDGE_TOOLS if knowledge is not None else []
+        return {"service": product + "-hoard", "tools": controls + extra + [{k: v for k, v in t.items() if k != "module"} for t in catalog],
                 "instructions": "Independent modules, all OFF on first use. Never enable a collector merely to discover its tools. Existing tool names and schemas are preserved."}
 
     @app.post("/api/agent/call")
@@ -260,6 +298,8 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
             return await module_list()
         if tool == product + "_set_module":
             return await toggle_module(args.get("module"), Toggle(enabled=args.get("enabled")))
+        if knowledge is not None and tool in KNOWLEDGE_NAMES:
+            return await knowledge_call(tool, args)
         if tool not in by_name:
             raise HTTPException(404, "Unknown tool")
         module = modules[by_name[tool]["module"]]
@@ -293,6 +333,116 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
     @app.get("/legacy/funes/")
     async def legacy_funes_ui():
         return RedirectResponse("/")
+
+    if knowledge is not None:
+        def knowledge_error(exc):
+            return JSONResponse({"error": exc.code, "message": exc.message}, status_code=exc.status)
+
+        async def module_json(key, method, path, **kwargs):
+            module = modules[key]
+            disabled = KnowledgeError("module_disabled", f"Turn on the {module.spec['name']} module first.", 409)
+            if module.app is None:
+                raise disabled
+            headers = {"Host": f"127.0.0.1:{port}"}
+            token_file = module.data_dir / "mcp-token"
+            if token_file.exists():
+                headers["Authorization"] = "Bearer " + token_file.read_text(encoding="utf-8").strip()
+            try:
+                response = await module.request(method, path, headers=headers, **kwargs)
+            except HTTPException as exc:
+                raise disabled from exc
+            try:
+                body = response.json()
+            except ValueError:
+                body = {}
+            return response.status_code, body if isinstance(body, dict) else {}
+
+        async def summary_row(args):
+            scope = make_scope(args.get("sphere", "work"), args.get("project"), args.get("world"))
+            text, day = args.get("text"), args.get("day")
+            if text is None and day:
+                status, body = await module_json("activity", "GET", "/api/day-narrative", params={"day": str(day)})
+                if status >= 400 or not isinstance(body.get("text"), str) or not body["text"].strip():
+                    raise KnowledgeError("no_narrative", "There is no stored 'Write my day' narrative for that day; write it first.", 404)
+                first = datetime.fromisoformat(body["day"])
+                start, end = first.astimezone().isoformat(), (first + timedelta(days=1)).astimezone().isoformat()
+                text, recorded = body["text"], body.get("generated_at") or time.time()
+            elif text is None:
+                raise KnowledgeError("bad_arguments", "Give the curated `text` with `start` and `end`, or a `day` whose narrative is stored.")
+            else:
+                start, end, recorded = args.get("start"), args.get("end"), time.time()
+            start = utc_iso(start, "start")
+            return {"id": args.get("id") or default_id(scope["project"] or "session", start), "kind": "project_session",
+                    "title": args.get("title"), "text": text, "scope": scope, "started_at": start, "ended_at": end,
+                    "recorded_at": recorded}
+
+        async def procedure_row(args):
+            scope = make_scope(args.get("sphere", "work"), args.get("project"), args.get("world"))
+            start, end = utc_iso(args.get("start"), "start"), utc_iso(args.get("end"), "end")
+            title, text = args.get("title"), args.get("text")
+            if text is None:
+                payload = {"start": start, "end": end, "format": "md",
+                           "locale": args.get("locale") if args.get("locale") in ("es", "en") else "es"}
+                if isinstance(title, str) and title.strip():
+                    payload["title"] = title.strip()[:120]
+                status, body = await module_json("activity", "POST", "/api/agent/activity_procedure_draft", json=payload)
+                if status >= 400:
+                    raise KnowledgeError(str(body.get("error") or "draft_failed"),
+                                         str(body.get("message") or "The procedure draft failed."), status if status < 500 else 502)
+                if not body.get("steps") or not isinstance(body.get("text"), str):
+                    raise KnowledgeError("empty_procedure", "Nothing was observed in that window: there is no procedure to publish.", 409)
+                text = body["text"]
+            label = title if isinstance(title, str) and title.strip() else "procedure"
+            return {"id": args.get("id") or default_id(label, start), "kind": "procedure", "title": title, "text": text,
+                    "scope": scope, "started_at": start, "ended_at": end, "recorded_at": time.time()}
+
+        async def knowledge_call(tool, args):
+            try:
+                if not isinstance(args, dict):
+                    raise KnowledgeError("bad_arguments", "Arguments must be an object.")
+                if tool == "knowledge_status":
+                    status = await asyncio.to_thread(knowledge.status)
+                    entries = await asyncio.to_thread(knowledge.entries)
+                    return {**status, "entries": entries, "file": str(knowledge.export_path)}
+                if tool in ("summary_publish", "procedure_publish"):
+                    if knowledge.mode == "off":
+                        raise KnowledgeError("knowledge_publish_off", 'Publishing to the central memory is off. Set knowledge.publish '
+                                                                      'to "file" or "push" in Talos.', 409)
+                    row = await (summary_row(args) if tool == "summary_publish" else procedure_row(args))
+                    return await asyncio.to_thread(knowledge.publish, row)
+                kind = "project_session" if tool == "summary_unpublish" else "procedure"
+                return await asyncio.to_thread(knowledge.unpublish, kind, args.get("id"))
+            except KnowledgeError as exc:
+                return knowledge_error(exc)
+
+        async def json_body(request):
+            try:
+                body = await request.json()
+            except ValueError:
+                return None
+            return body if isinstance(body, dict) else None
+
+        @app.get("/api/knowledge")
+        async def knowledge_get():
+            return await knowledge_call("knowledge_status", {})
+
+        @app.put("/api/knowledge/settings")
+        async def knowledge_settings(request: Request):
+            body = await json_body(request) or {}
+            try:
+                return await asyncio.to_thread(knowledge.set_mode, body.get("publish"))
+            except KnowledgeError as exc:
+                return knowledge_error(exc)
+
+        def knowledge_route(tool):
+            async def route(request: Request):
+                return await knowledge_call(tool, await json_body(request))
+            route.__name__ = "knowledge_" + tool
+            return route
+
+        for _route, _tool in (("summaries/publish", "summary_publish"), ("summaries/unpublish", "summary_unpublish"),
+                              ("procedures/publish", "procedure_publish"), ("procedures/unpublish", "procedure_unpublish")):
+            app.add_api_route("/api/knowledge/" + _route, knowledge_route(_tool), methods=["POST"])
 
     @app.get("/")
     async def index():

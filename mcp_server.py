@@ -19,11 +19,12 @@ def catalog():
     tools = json.loads((ROOT / (PRODUCT + "_hoard") / "catalog.json").read_text(encoding="utf-8"))
     from importlib import import_module
     specs = import_module(PRODUCT + "_hoard.native").SPECS
+    knowledge = import_module("talos_hoard.knowledge").TOOLS if PRODUCT == "talos" else []
     return [
         {"name": PRODUCT + "_modules", "description": "List modules without starting any engine.", "inputSchema": {"type": "object", "properties": {}}},
         {"name": PRODUCT + "_set_module", "description": "Enable or disable one module explicitly. All modules default OFF; enable only on the user's request.",
          "inputSchema": {"type": "object", "properties": {"module": {"type": "string", "enum": [s["id"] for s in specs]}, "enabled": {"type": "boolean"}}, "required": ["module", "enabled"]}},
-    ] + [{k: v for k, v in t.items() if k != "module"} for t in tools]
+    ] + knowledge + [{k: v for k, v in t.items() if k != "module"} for t in tools]
 
 
 @app.list_tools()
