@@ -4,6 +4,7 @@ import { useEditorSnapshot, useTurnRefresh } from "../copilot.js";
 import { changedFields } from "../copilot-context.js";
 import { useApp } from "../App.jsx";
 import Chapters, { useChapters } from "../components/Chapters.jsx";
+import MinutesRelated from "../components/FamilyRelated.jsx";
 import Minutes from "../components/Minutes.jsx";
 import Player from "../components/Player.jsx";
 import Transcript from "../components/Transcript.jsx";
@@ -37,6 +38,8 @@ export default function Sesion() {
   const [confirm, setConfirm] = useState(false);
   const [tagDraft, setTagDraft] = useState("");
   const [chaptersState, setChaptersState] = useChapters(id, !!session && session.status === "done");
+  const [minutesState, setMinutesState] = useState(null);
+  useEffect(() => setMinutesState(null), [id]);
 
   const load = useCallback(() => api.session(id).then(setSession).catch(() => setMissing(true)), [id]);
   useEffect(() => { load(); }, [load]);
@@ -114,7 +117,7 @@ export default function Sesion() {
           {session.status === "done" && <Player sessionId={id} duration={session.duration_s} seekTo={seek} onTime={setTime} chapters={chaptersState && chaptersState.chapters} />}
           {session.status === "processing" && <div className="banner banner-processing">Transcribiendo la sesión completa… el texto provisional se sustituirá al terminar.</div>}
           <Chapters sessionId={id} state={chaptersState} setState={setChaptersState} onSeek={(t) => setSeek({ t })} notify={notify} time={time} />
-          <Minutes sessionId={id} sessionDone={session.status === "done"} onSeek={(t) => setSeek({ t })} notify={notify} />
+          <Minutes sessionId={id} sessionDone={session.status === "done"} onSeek={(t) => setSeek({ t })} notify={notify} onState={setMinutesState} />
           <section className="panel-white">
             <div className="mb-2 flex items-center justify-between">
               <h2 className="text-[17px] font-semibold">Transcripción</h2>
@@ -145,6 +148,9 @@ export default function Sesion() {
               <button type="submit" className="btn btn-sm">Añadir</button>
             </form>
           </section>
+          {session.status === "done" && minutesState && minutesState.minutes && (
+            <MinutesRelated session={session} minutes={minutesState.minutes} generating={minutesState.generating} />
+          )}
         </aside>
       </div>
       <Confirm open={confirm} title="¿Borrar esta sesión?" onConfirm={remove} onCancel={() => setConfirm(false)}>Se eliminan el audio, la transcripción y las notas. No se puede deshacer.</Confirm>

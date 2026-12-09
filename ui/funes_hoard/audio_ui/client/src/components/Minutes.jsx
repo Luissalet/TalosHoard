@@ -44,10 +44,13 @@ function KnowledgeState({ sessionId, minutesAt }) {
 }
 
 /** Meeting minutes of a finished session: summary, decisions, action items with evidence, open questions. */
-export default function Minutes({ sessionId, sessionDone, onSeek, notify }) {
+export default function Minutes({ sessionId, sessionDone, onSeek, notify, onState }) {
   const [state, setState] = useState(null);
   const [busy, setBusy] = useState(false);
   const timer = useRef(null);
+
+  // The page shows what the other apps know about these minutes beside them; it needs to know when they are final.
+  useEffect(() => { if (onState) onState(sessionDone ? state : null); }, [state, sessionDone]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const load = useCallback(() => api.minutes(sessionId).then(setState).catch(() => setState(null)), [sessionId]);
 

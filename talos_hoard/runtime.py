@@ -460,6 +460,18 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
     from .native import install_copilot
     install_copilot(app, product, str(data_dir), app_name=name, inject=False)
 
+    if knowledge is not None and hasattr(knowledge.client, "related"):
+        # «Related across the family» for the minutes (and published procedures) on screen. The scope is always the
+        # one Talos files that item under, decided here from its uri: the page's own `scope` is ignored, minutes that
+        # are not final or are tagged private are refused, and Talos's own items are left out of the answer.
+        def related_scope(request):
+            try:
+                return knowledge.related_scope(request.query_params.get("uri"))
+            except KnowledgeError as exc:
+                raise HTTPException(exc.status, detail={"error": exc.code, "message": exc.message}) from None
+
+        knowledge.client.related().install_fastapi(app, scope=related_scope, exclude_app=product)
+
     app.mount("/static", StaticFiles(directory=root / "web"), name="static")
 
     @app.api_route("/{key}/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"])

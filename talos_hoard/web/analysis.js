@@ -167,6 +167,20 @@ function offNotice(root) {
   root.append(p);
 }
 
+// «Related across the family» for a published procedure: only once it is published (a draft is raw activity and is never
+// a question), only its curated title is sent, and Talos's server asks in the scope it was published with.
+let relatedScript = null;
+function relatedFor(entry) {
+  if (!relatedScript && !customElements.get('hoard-related')) relatedScript = import('/api/family/related.js').catch(() => { relatedScript = null; });
+  const related = document.createElement('hoard-related');
+  related.setAttribute('uri', entry.uri);
+  related.setAttribute('title', entry.title);
+  related.setAttribute('lang', lang);
+  related.setAttribute('limit', '6');
+  related.className = 'k-related';
+  return related;
+}
+
 async function renderProcedurePublish() {
   const root = $('#procedure-publish'); root.replaceChildren();
   const d = last.procedure;
@@ -195,6 +209,7 @@ async function renderProcedurePublish() {
       catch (e) { showError(e.message); b.disabled = false; b.textContent = K().unpublish; }
     };
     const line = el('div', '', 'k-line'); line.append(p, b); box.append(line);
+    box.append(relatedFor(entry));
     return;
   }
   const off = status.publish === 'off';

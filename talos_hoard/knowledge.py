@@ -28,6 +28,7 @@ import sqlite3
 import sys
 import threading
 import time
+import unicodedata
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -38,6 +39,8 @@ STATE_NAME = "knowledge-state.json"
 AUDIO_DB_NAME = "scribe-hoard.db"
 MODES = ("off", "file", "push")
 SPHERES = ("personal", "work", "freelance")
+#: session tags that mark a meeting private: «Related across the family» asks nothing about it (compared folded)
+PRIVATE_TAGS = frozenset({"privado", "privada", "private"})
 EXPORT_FIELDS = ("id", "kind", "title", "text", "scope", "started_at", "ended_at", "recorded_at")
 SCOPE_FIELDS = ("sphere", "project", "world")
 # summary_type -> (Mopple kind, uri prefix, source kind); the same table as Mopple's Talos importer
@@ -94,6 +97,20 @@ def _clean_text(value: Any, name: str, limit: int) -> str:
     if len(value) > limit:
         raise KnowledgeError("too_long", f"{name} is longer than {limit} characters.")
     return value.strip()
+
+
+def is_private_tags(tags: Any) -> bool:
+    """Whether a session's tags (a JSON list, or a list) carry one of :data:`PRIVATE_TAGS` (no case, no accents)."""
+    if isinstance(tags, str):
+        try:
+            tags = json.loads(tags)
+        except ValueError:
+            return False
+    if not isinstance(tags, list):
+        return False
+    folded = {"".join(ch for ch in unicodedata.normalize("NFKD", str(tag).strip().lower()) if not unicodedata.combining(ch))
+              for tag in tags}
+    return bool(folded & PRIVATE_TAGS)
 
 
 def make_scope(sphere: Any = "work", project: Any = None, world: Any = None) -> dict:
@@ -254,6 +271,11 @@ class FamKnowClient:
                 family.configure(self.app_id, str(self.data_dir), token_file=str(self.data_dir / "mcp-token"))
                 self._modules = (family, fam_know)
             return self._modules
+
+    def related(self):
+        """The same private package's ``fam_related`` («Related across the family»), so Talos asks as ``talos``."""
+        self._load()
+        return importlib.import_module(self.PACKAGE + ".fam_related")
 
     def remember(self, item: dict, key: str) -> dict:
         return self._load()[1].remember(item, idempotency_key=key, timeout_s=PUSH_TIMEOUT_S)
@@ -450,6 +472,57 @@ class KnowledgePublisher:
             else:
                 out["state"] = "waiting"
         return out
+
+    # -- «Related across the family»
+    def related_scope(self, uri: Any) -> dict:
+        """The memory scope in which to ask what other apps know about one of Talos's own items, as Talos files it.
+
+        * meeting minutes (``hoard://talos/digest/meeting-<session>``): the personal sphere, as ``sync_minutes`` and the
+          importer file them, and only for final minutes (a finished session with a written summary) that are not
+          private (a session tagged ``privado``, ``privada`` or ``private``);
+        * a published work-session summary or procedure: the scope it was published with (sphere and project).
+
+        Raises :class:`KnowledgeError`: ``bad_uri`` (400), ``private`` (403), ``not_published`` (404), ``not_final``
+        (409), ``audio_unreadable`` (503). Reads the audio database read-only; nothing is sent anywhere."""
+        uri = str(uri or "").strip()
+        prefix = "hoard://talos/"
+        if uri.startswith(prefix + "digest/meeting-"):
+            session_id = uri[len(prefix + "digest/meeting-"):]
+            if not ID_RE.fullmatch(session_id):
+                raise KnowledgeError("bad_uri", "The minutes uri does not name a valid session.")
+            found = self._minutes_row(session_id)
+            if found is None:
+                raise KnowledgeError("not_final", "These minutes are not final: nothing is asked about them.", 409)
+            if found["private"]:
+                raise KnowledgeError("private", "This meeting is marked private: nothing is asked about it.", 403)
+            return make_scope("personal")
+        if uri.startswith(prefix + "digest/session-") or uri.startswith(prefix + "procedure/procedure-"):
+            with self._lock:
+                rows = read_export(self.export_path)
+            for row in rows:
+                if row["kind"] in EXPORT_KINDS and uri_of(row["kind"], row["id"]) == uri:
+                    scope = row["scope"]
+                    return make_scope(scope.get("sphere"), scope.get("project"), scope.get("world"))
+            raise KnowledgeError("not_published", "Only a published summary or procedure has a scope to ask in.", 404)
+        raise KnowledgeError("bad_uri", "uri must name Talos's own minutes, summary or procedure.")
+
+    def _minutes_row(self, session_id: str) -> Optional[dict]:
+        """``{"private": bool}`` for a session whose minutes are final, read-only; ``None`` otherwise."""
+        database = self.audio_dir / AUDIO_DB_NAME if self.audio_dir else None
+        if database is None or not database.is_file():
+            return None
+        try:
+            with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as db:
+                db.execute("PRAGMA query_only=ON")
+                row = db.execute(
+                    "SELECT s.tags FROM minutes AS m JOIN sessions AS s ON s.id = m.session_id WHERE s.id = ?"
+                    " AND s.status = 'done' AND s.ended_at IS NOT NULL"
+                    " AND length(trim(m.summary, char(9, 10, 13, 32))) > 0", (session_id,)).fetchone()
+        except sqlite3.Error as exc:
+            raise KnowledgeError("audio_unreadable", f"The audio database cannot be read: {type(exc).__name__}.", 503) from None
+        if row is None:
+            return None
+        return {"private": is_private_tags(row[0])}
 
     # -- publish / unpublish
     def publish(self, row: dict) -> dict:

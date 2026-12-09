@@ -30,11 +30,18 @@
 - Incógnitas explícitas: intención no visible, estados no observados, clics sin elemento, huecos, pegados no vistos.
 - Es solo un borrador: no ejecuta nada en el ordenador observado.
 
+## Relacionado en la familia
+- En la página de una sesión de Audio con acta final, la columna lateral (debajo de Etiquetas; al final de la página en móvil) muestra lo que las otras aplicaciones de la familia saben de esa reunión, agrupado por aplicación y con enlace al sitio exacto. En **Reuniones y procedimientos**, un procedimiento ya publicado muestra lo mismo debajo de su estado.
+- Del acta solo se lee lo que Talos publicaría de ella (resumen, decisiones y preguntas abiertas; nunca acciones, participantes ni transcripción) y de ahí solo salen el título y unas pocas palabras distintivas. Del procedimiento solo sale su título; un borrador sin publicar no pregunta nada.
+- El ámbito lo decide el servidor a partir del `uri` (`KnowledgePublisher.related_scope`): un acta, la esfera personal, como la archiva Talos; un procedimiento o resumen publicado, la esfera y el proyecto con que se publicó. El `scope` que mande la página no cuenta y los elementos del propio Talos no aparecen.
+- Un acta sin terminar, que se está reescribiendo o de una sesión con la etiqueta `privado`, `privada` o `private` no pregunta nada (`data-private`), y el servidor también la rechaza (409 o 403).
+- Rutas: `GET /api/family/related`, `GET /api/family/related/open` y `GET /api/family/related.js`, montadas en `talos_hoard/runtime.py` con el paquete común de la familia hablando como `talos`.
+
 ## Límites
 - Talos no registra clics ni pulsaciones; con el registro propio del módulo solo hay ventanas, portapapeles, capturas y archivos. Un registro de eventos aportado puede traer más.
 - Las reglas son heurísticas: pueden fallar con frases largas, ironía o transcripciones con errores; por eso se muestra el indicio.
 - Si se regenera la transcripción, los identificadores de elemento pueden cambiar y los vínculos quedan huérfanos (se listan como tales).
-- La interfaz de audio en React no se ha reconstruido; las vistas nuevas están en `/static/analysis.html`.
+- Las vistas de requisitos y procedimientos están en `/static/analysis.html`. La interfaz de audio en React se reconstruye con `npx vite build` en `ui/funes_hoard/audio_ui`; el paquete generado se versiona en `funes_hoard/audio_memory/static`.
 
 ## Pruebas
 - `python3 -m pytest -q tests` (incluye `tests/test_meeting_requirements.py`) y `legacy_tests/funes_hoard`.
