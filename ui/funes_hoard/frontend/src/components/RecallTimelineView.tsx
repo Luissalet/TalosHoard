@@ -6,6 +6,7 @@ import { api, errorMessage, type RecallContradiction, type RecallItem, type Reca
 import { STRINGS, type Lang } from "../i18n";
 import { Badge, EmptyState } from "./Common";
 import { RecallCasePanel } from "./RecallCasePanel";
+import { FamilyMemory } from "./FamilyMemory";
 import type { RecallCase } from "../api";
 
 type Strings = (typeof STRINGS)[Lang];
@@ -348,6 +349,7 @@ export function RecallTimelineView({ lang }: { lang: Lang }) {
         <EmptyState title={t.load_error} body={error} />
         <button className="btn btn-ghost" onClick={refresh}>{lang === "es" ? "Reintentar" : "Retry"}</button>
       </div>}
+      <FamilyMemory lang={lang} query={query.trim()} />
       <RecallCasePanel
         lang={lang}
         result={result}

@@ -10,7 +10,7 @@ for these tools' behaviour (see `funes_hoard/api.py` and `queries.py`).
 import logging
 import os
 from pathlib import Path
-from typing import Annotated, Optional
+from typing import Annotated, Literal, Optional
 from urllib.parse import urlparse
 
 import httpx
@@ -355,6 +355,17 @@ def recall_search(
         "/api/agent/recall_search",
         {"query": query, "since": since, "until": until, "sources": sources, "limit_per_source": limit_per_source, "include_dropped": include_dropped},
     )
+
+
+@mcp.tool(annotations=_READ)
+def recall_family_search(
+    query: str, sphere: Literal["personal", "work", "freelance"] = "personal", project: str = "", limit: int = 10,
+) -> dict:
+    """Search the central family memory by topic and scope / Busca en la memoria central.
+
+    Returns exact family addresses, titles and excerpts. Use recall_search for the computer's recorded history.
+    """
+    return _post("/api/agent/recall_family_search", {"query": query, "sphere": sphere, "project": project, "limit": limit})
 
 
 @mcp.tool(annotations=_READ)

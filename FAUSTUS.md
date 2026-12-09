@@ -40,6 +40,10 @@ Desde Disco → Comparar escaneos se guarda una referencia por carpeta raíz. Lo
 
 Faustus puede guardar la referencia con `disk_save_scan_reference` y leer el cambio con `disk_compare_scans`. HTTP ofrece `POST /disk/api/scan/comparison/reference` y `GET /disk/api/scan/comparison`.
 
+## Buscar en la memoria central
+
+En Actividad → Recuerdo → Memoria central se envía la consulta escrita, con su esfera y proyecto elegidos. Talos muestra resultados enlazados, estado vacío y reintento. Faustus puede hacer la misma consulta con `recall_family_search` o con `POST /activity/api/recall/family`.
+
 ## Investigaciones de Recuerdo
 
 La dirección de Recuerdo conserva la consulta y sus filtros al recargar o volver atrás. En Actividad → Recuerdo se guarda una consulta o intervalo con un nombre, notas y referencias de evidencia. Al abrir la investigación por su dirección, Talos repite la búsqueda con el intervalo guardado. Las evidencias fuera de los resultados aparecen con su cita.

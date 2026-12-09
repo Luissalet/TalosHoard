@@ -4359,6 +4359,50 @@
     "module": "activity"
   },
   {
+    "name": "recall_family_search",
+    "description": "Search the central family memory by topic and scope / Busca en la memoria central.\n\nReturns exact family addresses, titles and excerpts. Use recall_search for the computer's recorded history.\n",
+    "inputSchema": {
+      "properties": {
+        "query": {
+          "title": "Query",
+          "type": "string"
+        },
+        "sphere": {
+          "default": "personal",
+          "enum": [
+            "personal",
+            "work",
+            "freelance"
+          ],
+          "title": "Sphere",
+          "type": "string"
+        },
+        "project": {
+          "default": "",
+          "title": "Project",
+          "type": "string"
+        },
+        "limit": {
+          "default": 10,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "title": "recall_family_searchArguments",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "module": "activity"
+  },
+  {
     "name": "recall_cases",
     "description": "List saved investigations with notes, time bounds and pinned recall citations / lista los casos guardados.",
     "inputSchema": {

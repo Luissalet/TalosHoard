@@ -30,6 +30,7 @@ from funes_hoard.collector import Collector, _known_repo_names
 from funes_hoard.core.classify import CATEGORIES, ClassifyRule, classify
 from funes_hoard.db import Database
 from funes_hoard.errors import BadInput
+from funes_hoard.family_memory import FamilyMemoryArgs, search_family_memory
 from funes_hoard.git_watch import GitCommitsPoller, configured_authors
 from funes_hoard.hoard_link import BackendError, Link, Unavailable
 from funes_hoard.hoard_link import family
@@ -265,7 +266,7 @@ class SourcePatchIn(BaseModel):
 AGENT_TOOLS = (
     "activity_now", "activity_where_was_i", "activity_project_resume", "activity_timeline", "activity_summary",
     "activity_search", "activity_recent_files", "activity_projects", "activity_pause",
-    "recall", "recall_search", "recall_cases", "recall_case_save", "recall_case_delete",
+    "recall", "recall_search", "recall_family_search", "recall_cases", "recall_case_save", "recall_case_delete",
     "sources_status", "activity_agents_day", "activity_procedure_draft",
 )
 PRIVACY_MATCH_TYPES = ("app", "title_regex")
@@ -606,6 +607,11 @@ def create_app(
             _args(query=args.query, since=args.since, until=args.until, sources=args.sources, limit_per_source=args.limit_per_source, include_dropped=args.include_dropped),
             run_recall_search(db, sources_registry, args.query, args.since, args.until, args.sources, args.limit_per_source, include_dropped=args.include_dropped),
         )
+
+    @app.post("/api/recall/family")
+    @app.post("/api/agent/recall_family_search")
+    def recall_family_search(args: FamilyMemoryArgs):
+        return search_family_memory(args)
 
     @app.get("/api/recall/cases")
     @app.post("/api/agent/recall_cases")

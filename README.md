@@ -56,6 +56,7 @@ Open by URI: the manifest declares `x-family.open`, so the hub opens final minut
 
 **Cross-module recall**
 - Recall queries screen, clipboard and audio together inside this process.
+- In **Activity → Recall → Central memory**, search across the family by sphere and project and open each result using its family address.
 - In **Activity → Recall**, the address preserves your search and filters when you reload or go back. Save a search or time window as a named investigation with notes and pinned evidence. Reopen it from the list or its direct address to run the same query and jump to a pinned result.
 
 ## Run it

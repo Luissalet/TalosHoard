@@ -214,6 +214,11 @@ export interface RecallItem {
   kept_citation?: string;
 }
 
+export interface FamilyMemoryResult {
+  state: "ready" | "cached" | "unavailable";
+  items: { uri: string; title: string | null; excerpt: string | null; app: string | null; kind: string | null }[];
+}
+
 export type RecallPin = Pick<RecallItem, "source" | "citation" | "time" | "ref">;
 
 export interface RecallCaseInput {
@@ -412,6 +417,8 @@ export const api = {
     req<RecallResponse>("GET", `/activity/api/recall${qs(params)}`),
   recallSearch: (query: string, params: { since?: string; until?: string; sources?: string; limit_per_source?: number; include_dropped?: string }) =>
     req<RecallResponse>("GET", `/activity/api/recall/search${qs({ query, ...params })}`),
+  recallFamilySearch: (query: string, sphere: string, project: string) =>
+    req<FamilyMemoryResult>("POST", "/activity/api/recall/family", { query, sphere, project }),
   recallCases: () => req<{ items: RecallCase[] }>("GET", "/activity/api/recall/cases"),
   saveRecallCase: (body: RecallCaseInput & { id?: string }) =>
     req<RecallCase>("POST", "/activity/api/recall/cases", body),
