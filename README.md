@@ -78,6 +78,7 @@ Open `http://127.0.0.1:5220`. `Start.cmd` sets up the environment if needed. The
 | --- | --- |
 | `TALOS_DATA_DIR`, `TALOS_PORT` / `--port` | Central data folder and port. |
 | `TALOS_URL`, `TALOS_TOKEN_FILE` | Settings for the MCP bridge. |
+| `TALOS_KNOWLEDGE_DIR`, `TALOS_KNOWLEDGE_TICK_S` | Folder of the central memory publication files, and seconds between delivery passes (60 by default, 5 at least). |
 
 A new installation stores data in `data/<module>`. To keep the history of the original apps, with every module off run `scripts\adopt_data.py --parent "C:\path\to\Hoards"`: it writes only `data/modules.json` and leaves databases, screenshots, clipboard images, recordings, settings, tokens and disk snapshots where they are. Module data can also be relocated into `data/native/<module>/data`, moving whole trees. Disabling a module never deletes its history; on activation the native engine resumes with its saved privacy and retention settings.
 

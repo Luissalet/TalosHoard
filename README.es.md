@@ -78,6 +78,7 @@ Abre `http://127.0.0.1:5220`. `Start.cmd` prepara el entorno si hace falta. El s
 | --- | --- |
 | `TALOS_DATA_DIR`, `TALOS_PORT` / `--port` | Carpeta de datos central y puerto. |
 | `TALOS_URL`, `TALOS_TOKEN_FILE` | Ajustes del puente MCP. |
+| `TALOS_KNOWLEDGE_DIR`, `TALOS_KNOWLEDGE_TICK_S` | Carpeta de los ficheros de publicación en la memoria central y segundos entre pasadas de envío (60 por defecto, 5 como mínimo). |
 
 Una instalación nueva guarda los datos en `data/<módulo>`. Para conservar el historial de las apps originales, con todos los módulos apagados ejecuta `scripts\adopt_data.py --parent "C:\ruta\a\Hoards"`: solo escribe `data/modules.json` y deja donde están las bases de datos, capturas, imágenes del portapapeles, grabaciones, ajustes, tokens e instantáneas de disco. Los datos de un módulo también pueden reubicarse en `data/native/<módulo>/data`, moviendo árboles completos. Desactivar un módulo nunca borra su historial; al activarlo, el motor nativo retoma sus ajustes de privacidad y retención guardados.
 
