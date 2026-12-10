@@ -46,6 +46,7 @@ Open by URI: the manifest declares `x-family.open`, so the hub opens final minut
 - **Buscar en esta sesión** searches within one session.
 - **Meeting follow-up** brings together actions and questions from final minutes. Filter by project or status, resolve or reopen an item, and jump to its evidence or session.
 - In **Meetings and procedures**, send the session's firm commitments to People, see the imported and review counts, and open the created items.
+- **Closing a meeting**: each action item of the minutes with an owner and a day is one commitment with a stable id (its words and owner) and the address `hoard://talos/minutes/<session>#action:<id>`, which opens the minutes on that item. **Send N commitments to Kafka and People** (or `minutes_commitments_send`) makes each one a deadline in Kafka and an appointment in People, tied to the contact it names. Sending again after a lost answer reuses the same requests and creates nothing new. Correct the day on the item (**Correct date**, `minutes_action_set_due`) and the deadline and the appointment move; move it in Kafka or People and they tell Talos (`agenda_apply_change`), which updates the minutes and the other app. Each item shows whether its deadline and appointment are up to date.
 
 **Services**
 - Health checks, incidents with probable causes, logs, GPU and VRAM history, uptime, restart policies, a watch list, reboot detection and an audit trail of agent calls.

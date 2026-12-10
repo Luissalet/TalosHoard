@@ -46,6 +46,7 @@ Abrir por URI: el manifiesto declara `x-family.open`, así que el hub abre un ac
 - **Buscar en esta sesión** busca dentro de una sola sesión.
 - **Seguimiento de reuniones** reúne las acciones y preguntas de las actas finales. Filtra por proyecto o estado, permite resolver o reabrir un pendiente y lleva a su evidencia o sesión.
 - En **Reuniones y procedimientos**, puedes enviar a People los compromisos firmes de la sesión, ver cuántos se importaron o quedaron por revisar y abrir los elementos creados.
+- **Cerrar una reunión**: cada acción del acta con responsable y día es un compromiso con identidad estable (sus palabras y su responsable) y la dirección `hoard://talos/minutes/<sesión>#action:<id>`, que abre el acta en ese punto. **Enviar N compromisos a Kafka y People** (o `minutes_commitments_send`) lo convierte en un plazo de Kafka y en una cita de People, unida al contacto que nombra. Repetir el envío tras perder la respuesta reutiliza las mismas peticiones y no crea nada nuevo. Si corriges el día en el acta (**Corregir fecha**, `minutes_action_set_due`), se mueven el plazo y la cita; si lo mueves en Kafka o en People, avisan a Talos (`agenda_apply_change`), que actualiza el acta y la otra app. Cada acción indica si su plazo y su cita están al día.
 
 **Servicios**
 - Comprobaciones de salud, incidencias con causas probables, registros, historial de GPU y VRAM, disponibilidad, políticas de reinicio, lista de vigilancia, detección de reinicios y un registro de auditoría de las llamadas de agentes.
