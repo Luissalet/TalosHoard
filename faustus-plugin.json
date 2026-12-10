@@ -166,6 +166,9 @@
       "diskhoard"
     ],
     "open": [
+      {"uri": "hoard://talos/minutes/{id}", "locator": "action:{item}", "path": "/audio/#/sesiones/{id}?accion={item}"},
+      {"uri": "hoard://talos/minutes/{id}", "path": "/audio/#/sesiones/{id}"},
+      {"uri": "hoard://funes/minutes/{id}", "path": "/audio/#/sesiones/{id}"},
       {"uri": "hoard://talos/digest/meeting-{id}", "path": "/audio/#/sesiones/{id}"},
       {"uri": "hoard://talos/digest/session-{id}", "path": "/static/knowledge.html?entry=project_session:{id}"},
       {"uri": "hoard://talos/procedure/procedure-{id}", "path": "/static/knowledge.html?entry=procedure:{id}"}

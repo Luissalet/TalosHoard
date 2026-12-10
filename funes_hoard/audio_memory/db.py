@@ -104,6 +104,29 @@ MIGRATIONS: list[str] = [
       PRIMARY KEY (session_id, item_id)
     );
     """,
+    # 8: where each firm commitment of the minutes was delivered (deadline app, agenda) and the receipts of the
+    # corrections other apps send back, so a repeated request is answered without applying it twice.
+    """
+    CREATE TABLE minutes_commitment_links (
+      session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+      item_id TEXT NOT NULL,
+      app TEXT NOT NULL,
+      uri TEXT NOT NULL DEFAULT '',
+      due TEXT NOT NULL DEFAULT '',
+      state TEXT NOT NULL,
+      request_id TEXT NOT NULL,
+      detail TEXT NOT NULL DEFAULT '',
+      updated_at REAL NOT NULL,
+      PRIMARY KEY (session_id, item_id, app)
+    );
+    CREATE TABLE family_receipts (
+      request_id TEXT PRIMARY KEY,
+      session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+      fingerprint TEXT NOT NULL,
+      response TEXT NOT NULL,
+      created_at REAL NOT NULL
+    );
+    """,
 ]
 
 

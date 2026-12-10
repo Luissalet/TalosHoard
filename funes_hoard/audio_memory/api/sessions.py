@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from ..audio.wav import peaks as compute_peaks, read_wav
+from .. import meeting_commitments
 from ..commitment_transfer import transfer_commitments
 from ..export import FORMATS, MIME, render
 from ..follow_up import follow_up, set_resolved
@@ -113,7 +114,43 @@ def get_minutes(request: Request, session_id: str, format: str = Query("json")):
         return PlainTextResponse(render_minutes_md(session, minutes, chapters=stored["chapters"] if stored else None), media_type=MIME["md"])
     if format != "json":
         raise HTTPException(400, "format must be json or md")
-    return svc.minutes.view(session_id)
+    return _with_commitments(svc, session_id, svc.minutes.view(session_id))
+
+
+def _with_commitments(svc, session_id: str, view: dict) -> dict:
+    """Each action item with its id, whether it is a firm commitment and where it was delivered (Kafka, People)."""
+    minutes = view.get("minutes")
+    if minutes:
+        delivered = meeting_commitments.links(svc.db, session_id)
+        items = meeting_commitments.with_ids(minutes.get("action_items") or [])
+        view = {**view, "minutes": {**minutes, "action_items": [{**i, "delivered": delivered.get(i["id"], {})} for i in items]}}
+    return view
+
+
+class ActionDueBody(BaseModel):
+    due: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+@router.post("/{session_id}/minutes/commitments")
+def send_minutes_commitments(request: Request, session_id: str):
+    """Send the firm commitments of the minutes to Kafka (deadline) and People (agenda); a repeat updates, never copies."""
+    svc = services(request)
+    require_session(svc, session_id)
+    try:
+        return meeting_commitments.send(svc, session_id)
+    except (LookupError, ValueError) as error:
+        raise _lookup(error) from error
+
+
+@router.put("/{session_id}/minutes/actions/{item_id}")
+def correct_action_due(request: Request, session_id: str, item_id: str, body: ActionDueBody):
+    """Correct the day of one action item; its deadline and appointment move with it."""
+    svc = services(request)
+    require_session(svc, session_id)
+    try:
+        return meeting_commitments.set_due(svc, session_id, item_id, body.due)
+    except (LookupError, ValueError) as error:
+        raise _lookup(error) from error
 
 
 @router.post("/{session_id}/minutes", status_code=202)
@@ -126,9 +163,9 @@ def make_minutes(request: Request, session_id: str, body: MinutesBody | None = N
         raise HTTPException(409, "The session is not transcribed yet.")
     if body.wait:
         result = svc.minutes.generate(session_id, regenerate=body.regenerate)
-        return {**svc.minutes.view(session_id), "result": result["status"]}
+        return {**_with_commitments(svc, session_id, svc.minutes.view(session_id)), "result": result["status"]}
     queued = svc.minutes.schedule(session_id, regenerate=body.regenerate)
-    return {**svc.minutes.view(session_id), "queued": queued}
+    return {**_with_commitments(svc, session_id, svc.minutes.view(session_id)), "queued": queued}
 
 
 class LinkBody(BaseModel):

@@ -20,6 +20,8 @@ CASES = [
     ("hoard://talos/digest/meeting-m-final", "/audio/#/sesiones/m-final"),
     ("hoard://talos/digest/session-demo-1", "/static/knowledge.html?entry=project_session:demo-1"),
     ("hoard://talos/procedure/procedure-label-batch", "/static/knowledge.html?entry=procedure:label-batch"),
+    ("hoard://talos/minutes/m-final", "/audio/#/sesiones/m-final"),
+    ("hoard://funes/minutes/m-final", "/audio/#/sesiones/m-final"),
 ]
 NOT_LINKED = ["hoard://talos/audio-session/m-final", "hoard://talos/work-session/demo-1"]
 
@@ -56,7 +58,7 @@ def _hub_resolve(tmp_path: Path, cases: list) -> dict:
 
 def test_open_patterns_are_valid_for_the_hub(tmp_path):
     answer = _hub_resolve(tmp_path, [])
-    assert answer["errors"] == [] and answer["patterns"] == len(_manifest()["x-family"]["open"]) == 3
+    assert answer["errors"] == [] and answer["patterns"] == len(_manifest()["x-family"]["open"]) == 6
 
 
 def test_each_uri_opens_the_page_that_shows_it(tmp_path):
@@ -78,3 +80,9 @@ def test_the_pages_exist_and_read_the_parameters(tmp_path):
         assert "new URLSearchParams(location.search).get('entry')" in script and "li.dataset.entry = `${entry.kind}:${entry.id}`" in script
     app = (ROOT / "ui" / "funes_hoard" / "audio_ui" / "client" / "src" / "App.jsx").read_text(encoding="utf-8")
     assert 'path: "sesiones"' in app and 'page.path === "sesiones" && route.id ? Sesion' in app
+
+def test_a_commitment_address_opens_its_item_in_the_minutes(tmp_path):
+    cases = [["hoard://talos/minutes/m-final#action:abc123", None], ["hoard://talos/minutes/m-final", "action:abc123"]]
+    for res in _hub_resolve(tmp_path, cases)["results"]:
+        assert res["ok"] and res["exact"] and res["locator_used"], res
+        assert res["url"] == "http://app.test/audio/#/sesiones/m-final?accion=abc123", res["url"]

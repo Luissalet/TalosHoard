@@ -3098,7 +3098,7 @@
   },
   {
     "name": "transcribe_file",
-    "description": "Speech to text of an audio/video file by path, no session kept. Transcribir un archivo.\nTranscribes a file already on this computer (absolute path) and returns {job_id, status, progress, language, duration_s, text, segments [{start_s, end_s, text, words}], model, device, note, stats}; with wait_s (max 150) it waits for the result, otherwise poll transcribe_status. Nothing is stored in Funes: no session, no copy of the file. For the user's own recordings use scribe_import_file.\nSinónimos: transcribir, pasar a texto, audio a texto, subtítulos de un vídeo, dictado, speech to text.",
+    "description": "Speech to text of an audio/video file by path, no session kept. Transcribir un archivo.\nTranscribes a file on this computer (absolute path) and returns {job_id, status, progress, engine, language, duration_s, text, segments, model, device, note, stats}; with wait_s (max 150) it waits, otherwise poll transcribe_status. engine: auto (the settings decide), whisper (faster-whisper) or whistle (the small CPU engine, ~17 MB, seven languages, a few hundred milliseconds per short clip). Nothing is stored in Funes: no session, no copy of the file. For the user's own recordings use scribe_import_file.\nSinónimos: transcribir, pasar a texto, audio a texto, subtítulos de un vídeo, dictado, speech to text, motor de respaldo, transcribir sin GPU.",
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -3135,6 +3135,17 @@
           "description": "Whisper size (tiny, base, small, medium, large-v3...). Empty: the one Funes is configured with.",
           "title": "Model"
         },
+        "engine": {
+          "default": "auto",
+          "description": "auto (the settings decide), whisper (faster-whisper) or whistle (the small CPU engine: ~17 MB, Spanish, English, German, French, Italian, Dutch, Polish).",
+          "enum": [
+            "auto",
+            "whisper",
+            "whistle"
+          ],
+          "title": "Engine",
+          "type": "string"
+        },
         "word_timestamps": {
           "default": true,
           "description": "Timestamp every word.",
@@ -3167,6 +3178,23 @@
         "path"
       ],
       "title": "TranscribeFileArgs",
+      "type": "object"
+    },
+    "module": "audio"
+  },
+  {
+    "name": "transcribe_engines",
+    "description": "Which speech engines can transcribe here, their languages and what auto does. Motores de transcripción.\nLists faster-whisper and the small CPU engine (Whistle) with availability, device and languages, plus the rule auto follows: clips up to whistle_short_s seconds go to Whistle first, and Whistle takes over when faster-whisper cannot be loaded. Read-only.\nSinónimos: motores de transcripción, qué motor usa, idiomas del reconocimiento, motor de respaldo, whisper o whistle, sin GPU.",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "description": "A tool without arguments.",
+      "properties": {},
+      "title": "Empty",
       "type": "object"
     },
     "module": "audio"
@@ -3476,6 +3504,186 @@
         "session_id"
       ],
       "title": "CommitmentTransferArgs",
+      "type": "object"
+    },
+    "module": "audio"
+  },
+  {
+    "name": "minutes_commitments_send",
+    "description": "Send the firm commitments of the minutes to Kafka (deadline) and People (agenda) / Envía los compromisos del acta como plazo y como cita.\nA firm commitment is an action item with owner and day. Both apps receive the same commitment with the same key and the address hoard://talos/minutes/<session>#action:<id> of its exact place in the minutes. Sending again (lost answer, corrected date) updates the same deadline and appointment, never a copy.\nSinónimos: cierra la reunión, manda los acuerdos, plazos y citas del acta, enviar compromisos",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "properties": {
+        "session_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Session Id",
+          "type": "string"
+        },
+        "item_ids": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 50,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only these action items (ids from scribe_minutes). Default: every firm commitment.",
+          "title": "Item Ids"
+        }
+      },
+      "required": [
+        "session_id"
+      ],
+      "title": "MinutesCommitmentsSendArgs",
+      "type": "object"
+    },
+    "module": "audio"
+  },
+  {
+    "name": "minutes_action_set_due",
+    "description": "Correct the day of an action item of the minutes and update its deadline and appointment / Corrige la fecha de un acuerdo del acta.\nThe item keeps its id; Kafka and People get the new day on the same records.\nSinónimos: cambia la fecha del acuerdo, corrige el plazo del acta, mueve el compromiso",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "properties": {
+        "session_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Session Id",
+          "type": "string"
+        },
+        "item_id": {
+          "description": "Id of the action item (scribe_minutes gives it).",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "due": {
+          "description": "Corrected day, YYYY-MM-DD.",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "title": "Due",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "item_id",
+        "due"
+      ],
+      "title": "ActionDueArgs",
+      "type": "object"
+    },
+    "module": "audio"
+  },
+  {
+    "name": "agenda_apply_change",
+    "description": "Receive a date or state corrected in another app for a commitment of the minutes / Recibe una corrección de fecha de un compromiso del acta.\nFor apps that hold a commitment sent by minutes_commitments_send (payload.original is its hoard://talos/minutes address and payload.key its id). Talos stores the new day in the minutes and passes it on to the other app. Reusing the request id returns the saved receipt.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "properties": {
+        "v": {
+          "const": 1,
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "request_id": {
+          "description": "Reused for a retry.",
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Request Id",
+          "type": "string"
+        },
+        "flow_id": {
+          "default": "",
+          "title": "Flow Id",
+          "type": "string"
+        },
+        "origin": {
+          "additionalProperties": true,
+          "description": "The record that changed in the sending app {uri, revision}.",
+          "title": "Origin",
+          "type": "object"
+        },
+        "scope": {
+          "additionalProperties": true,
+          "title": "Scope",
+          "type": "object"
+        },
+        "project": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project"
+        },
+        "payload": {
+          "additionalProperties": true,
+          "description": "{key, start (date or date-time), end, state planned|done|cancelled, original {uri, locator, revision}}.",
+          "title": "Payload",
+          "type": "object"
+        }
+      },
+      "required": [
+        "request_id",
+        "origin",
+        "payload"
+      ],
+      "title": "AgendaChangeArgs",
+      "type": "object"
+    },
+    "module": "audio"
+  },
+  {
+    "name": "family_delivery_get",
+    "description": "Receipt of a correction another app sent with agenda_apply_change / Recibo de una entrega.",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "properties": {
+        "request_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Request Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "request_id"
+      ],
+      "title": "DeliveryGetArgs",
       "type": "object"
     },
     "module": "audio"

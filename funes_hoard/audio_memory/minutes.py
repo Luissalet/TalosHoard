@@ -30,6 +30,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
 from typing import Any, Callable
+from urllib.parse import quote
 
 from .db import Database
 from .due_dates import resolve_due
@@ -444,10 +445,14 @@ def ready_event(session: dict, minutes: dict) -> dict:
 
 def family_view(session_id: str, minutes: dict) -> dict:
     """The minutes in the shape other apps ask for (`minutes_get`): {title, date, attendees, action_items: [{text, owner, due...}], summary}."""
+    from .follow_up import item_key
+
     items = []
     for item in minutes.get("action_items") or []:
         ev = item.get("evidence") or {}
+        item_id = item_key("action", item.get("action"), item.get("owner"))
         items.append({
+            "id": item_id, "address": f"hoard://talos/minutes/{quote(str(session_id), safe='')}#action:{item_id}",
             "text": item["action"], "owner": item.get("owner") or "", "counterpart": item.get("counterpart") or "",
             "due": item.get("due_date") or None, "due_text": item.get("due_text") or "",
             "quote": ev.get("quote", ""), "t": hms(ev.get("start_s", 0)),

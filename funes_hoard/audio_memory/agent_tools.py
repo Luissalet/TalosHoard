@@ -13,6 +13,7 @@ from funes_hoard.hoard_link.agentkit import Empty, Tool, ann as _ann
 
 from .export import FORMATS, hms, render
 from .importer import ALLOWED_EXT, MAX_UPLOAD_BYTES
+from . import meeting_commitments
 from .commitment_transfer import transfer_commitments
 from .follow_up import follow_up, set_resolved
 from .minutes import family_view
@@ -141,6 +142,31 @@ class CommitmentTransferArgs(BaseModel):
     session_id: str
     min_confidence: float = 0.0
     language: Literal["auto", "es", "en"] = "auto"
+
+
+class MinutesCommitmentsSendArgs(BaseModel):
+    session_id: str = Field(..., min_length=1, max_length=64)
+    item_ids: list[str] | None = Field(None, max_length=50, description="Only these action items (ids from scribe_minutes). Default: every firm commitment.")
+
+
+class ActionDueArgs(BaseModel):
+    session_id: str = Field(..., min_length=1, max_length=64)
+    item_id: str = Field(..., min_length=1, max_length=64, description="Id of the action item (scribe_minutes gives it).")
+    due: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$", description="Corrected day, YYYY-MM-DD.")
+
+
+class AgendaChangeArgs(BaseModel):
+    v: Literal[1] = 1
+    request_id: str = Field(..., min_length=1, max_length=120, description="Reused for a retry.")
+    flow_id: str = ""
+    origin: dict = Field(..., description="The record that changed in the sending app {uri, revision}.")
+    scope: dict = Field(default_factory=dict)
+    project: dict | None = None
+    payload: dict = Field(..., description="{key, start (date or date-time), end, state planned|done|cancelled, original {uri, locator, revision}}.")
+
+
+class DeliveryGetArgs(BaseModel):
+    request_id: str = Field(..., min_length=1, max_length=120)
 
 
 class RequirementLinkArgs(BaseModel):
@@ -295,7 +321,8 @@ def _agent_minutes(minutes: dict) -> dict:
     out = dict(minutes)
     out["started_at"] = iso_local(minutes.get("started_at"))
     out["created_at"] = iso_local(minutes.get("created_at"))
-    out["action_items"] = [{**item, "evidence": {**item["evidence"], "t": hms(item["evidence"]["start_s"])}} for item in minutes.get("action_items", [])]
+    out["action_items"] = [{**item, "evidence": {**item["evidence"], "t": hms(item["evidence"]["start_s"])}}
+                           for item in meeting_commitments.with_ids(minutes.get("action_items", []))]
     return out
 
 
@@ -339,6 +366,24 @@ def run_follow_up_set(svc: Services, a: FollowUpSetArgs):
 
 def run_commitment_transfer(svc: Services, a: CommitmentTransferArgs):
     return transfer_commitments(svc.requirements, a.session_id, min_confidence=a.min_confidence, language=a.language)
+
+
+def run_minutes_commitments_send(svc: Services, a: MinutesCommitmentsSendArgs):
+    _require(svc, a.session_id)
+    return meeting_commitments.send(svc, a.session_id, item_ids=a.item_ids)
+
+
+def run_action_due(svc: Services, a: ActionDueArgs):
+    _require(svc, a.session_id)
+    return meeting_commitments.set_due(svc, a.session_id, a.item_id, a.due)
+
+
+def run_agenda_apply_change(svc: Services, a: AgendaChangeArgs):
+    return meeting_commitments.apply_change(svc, a.model_dump(exclude_none=True))
+
+
+def run_delivery_get(svc: Services, a: DeliveryGetArgs):
+    return meeting_commitments.delivery_get(svc.db, a.request_id)
 
 
 def run_requirements(svc: Services, a: RequirementsArgs):
@@ -500,6 +545,23 @@ TOOLS: list[Tool] = [
          "Envía los compromisos firmes de una reunión. Returns imported, queued, duplicate and rejected "
          "counts, plus deep links to the new items. Retrying uses the same source references.",
          CommitmentTransferArgs, _ann(False, False, True), run_commitment_transfer),
+    Tool("minutes_commitments_send", "Send the firm commitments of the minutes to Kafka (deadline) and People (agenda) / "
+         "Envía los compromisos del acta como plazo y como cita.\nA firm commitment is an action item with owner and day. Both apps "
+         "receive the same commitment with the same key and the address hoard://talos/minutes/<session>#action:<id> of its exact "
+         "place in the minutes. Sending again (lost answer, corrected date) updates the same deadline and appointment, never a copy.\n"
+         "Sinónimos: cierra la reunión, manda los acuerdos, plazos y citas del acta, enviar compromisos",
+         MinutesCommitmentsSendArgs, _ann(False, False, True), run_minutes_commitments_send),
+    Tool("minutes_action_set_due", "Correct the day of an action item of the minutes and update its deadline and appointment / "
+         "Corrige la fecha de un acuerdo del acta.\nThe item keeps its id; Kafka and People get the new day on the same records.\n"
+         "Sinónimos: cambia la fecha del acuerdo, corrige el plazo del acta, mueve el compromiso",
+         ActionDueArgs, _ann(False, False, True), run_action_due),
+    Tool("agenda_apply_change", "Receive a date or state corrected in another app for a commitment of the minutes / "
+         "Recibe una corrección de fecha de un compromiso del acta.\nFor apps that hold a commitment sent by minutes_commitments_send "
+         "(payload.original is its hoard://talos/minutes address and payload.key its id). Talos stores the new day in the minutes and "
+         "passes it on to the other app. Reusing the request id returns the saved receipt.",
+         AgendaChangeArgs, _ann(False, False, True), run_agenda_apply_change),
+    Tool("family_delivery_get", "Receipt of a correction another app sent with agenda_apply_change / Recibo de una entrega.",
+         DeliveryGetArgs, _ann(True), run_delivery_get),
     Tool("scribe_requirement_link", "Tie a requirement or decision of a meeting to a deliverable or decision id of an engagement. Vincular requisito.\nStores a free external reference (ticket, document, clause) for an item id from scribe_requirements; remove=true deletes it. Only requirements and decisions can be linked. Idempotent. No CRM: the reference is just text.\nSinónimos: vincular requisito, enlazar con entregable, asociar decisión, referencia del encargo", RequirementLinkArgs, _ann(False, False, True), run_requirement_link),
     Tool("scribe_echo_check", "Find (and optionally remove) microphone lines that are the other side's audio coming back. Eco.\nIn a two-track recording the speakers play the other side and the microphone hears it again, so the same sentence appears under «yo». Lists those lines: ≥60 % of their sound over system audio and at least twice as quiet, or the same words as the other track within two seconds. apply=true deletes them from the stored transcript (not undoable).\nSinónimos: eco, duplicado, se oye dos veces, lo repite, altavoces, limpiar la transcripción, línea repetida del micrófono.", EchoCheckArgs, _ann(False, True, True), run_echo_check),
     Tool("scribe_bench", "Measure the transcription engine on hard recordings (overlap, echo, music, silence). Banco de pruebas.\nRuns the configured engine through the app's own path over four synthetic calls with a known script and scores found words, right side of the call, leaked echo, invented lines and seconds, also without the echo clean-up. Returns {job_id, status}; with wait_s (max 150) waits. Poll scribe_bench_status. It uses the transcription lane for a minute or two.\nSinónimos: banco de transcripción, medir whisper, probar el motor, calidad de la transcripción, evaluar el reconocimiento.", BenchArgs, _ann(False, False, False), run_bench),

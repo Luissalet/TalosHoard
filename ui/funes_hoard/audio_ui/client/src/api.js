@@ -35,6 +35,8 @@ export const api = {
   retranscribe: (id) => request("POST", `/audio/api/sessions/${id}/retranscribe`),
   minutes: (id) => request("GET", `/audio/api/sessions/${id}/minutes`),
   makeMinutes: (id, body) => request("POST", `/audio/api/sessions/${id}/minutes`, { body }),
+  sendCommitments: (id) => request("POST", `/audio/api/sessions/${id}/minutes/commitments`),
+  correctActionDue: (id, itemId, due) => request("PUT", `/audio/api/sessions/${id}/minutes/actions/${encodeURIComponent(itemId)}`, { body: { due } }),
   minutesMarkdown: async (id) => {
     const response = await fetch(`/audio/api/sessions/${id}/minutes?format=md`);
     if (!response.ok) throw new Error(`Error ${response.status}`);

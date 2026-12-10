@@ -53,11 +53,48 @@ function KnowledgeState({ sessionId, minutesAt }) {
   );
 }
 
+const APP_LABEL = { kafka: "Plazo en Kafka", people: "Cita en People" };
+
+/** Where a firm commitment was delivered (deadline and appointment) and the field to correct its day everywhere. */
+function CommitmentSync({ sessionId, item, onDone, notify }) {
+  const [due, setDue] = useState(item.due_date || "");
+  const [saving, setSaving] = useState(false);
+  useEffect(() => setDue(item.due_date || ""), [item.due_date]);
+  const save = async () => {
+    if (!due || due === item.due_date) return;
+    setSaving(true);
+    try {
+      const result = await api.correctActionDue(sessionId, item.id, due);
+      notify(result.sent && result.sent.state === "partial" ? "Fecha corregida en el acta; alguna app no respondió, vuelve a enviar." : "Fecha corregida en el acta, el plazo y la cita.");
+      onDone();
+    } catch (error) {
+      notify(error.message);
+    }
+    setSaving(false);
+  };
+  const delivered = item.delivered || {};
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px]" data-commitment-sync={item.id}>
+      <label className="help" htmlFor={`due-${item.id}`}>Fecha</label>
+      <input id={`due-${item.id}`} type="date" className="field field-sm w-auto" value={due} onChange={(e) => setDue(e.target.value)} />
+      <button type="button" className="btn btn-sm" disabled={saving || !due || due === item.due_date} onClick={save}>Corregir fecha</button>
+      {Object.keys(APP_LABEL).map((app) => {
+        const info = delivered[app];
+        if (!info) return <span key={app} className="chip">{APP_LABEL[app]}: sin enviar</span>;
+        return <span key={app} className={`chip ${info.state === "done" ? "chip-ok" : "chip-warn"}`} title={info.uri || info.detail}
+          data-delivered={app}>{APP_LABEL[app]}: {info.state === "done" ? `al día (${info.due})` : "pendiente"}</span>;
+      })}
+    </div>
+  );
+}
+
 /** Meeting minutes of a finished session: summary, decisions, action items with evidence, open questions. */
-export default function Minutes({ sessionId, sessionDone, onSeek, notify, onState, linksOff = false }) {
+export default function Minutes({ sessionId, sessionDone, onSeek, notify, onState, linksOff = false, focus = null }) {
   const [state, setState] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
   const timer = useRef(null);
+  const focused = useRef("");
 
   // The page shows what the other apps know about these minutes beside them; it needs to know when they are final.
   useEffect(() => { if (onState) onState(sessionDone ? state : null); }, [state, sessionDone]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -81,6 +118,18 @@ export default function Minutes({ sessionId, sessionDone, onSeek, notify, onStat
     return () => clearInterval(timer.current);
   }, [state && state.generating, load]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Arriving from a deadline or an appointment (…?accion=<id>): bring that action item into view once.
+  const focusReady = !!(state && state.minutes && focus);
+  useEffect(() => {
+    if (!focusReady || focused.current === focus) return;
+    const node = document.getElementById(`accion-${focus}`);
+    if (node) {
+      focused.current = focus;
+      node.scrollIntoView({ block: "center" });
+      node.focus({ preventScroll: true });
+    }
+  }, [focusReady, focus]);
+
   if (!sessionDone || !state) return null;
   const { minutes, generating, last, model } = state;
 
@@ -101,6 +150,20 @@ export default function Minutes({ sessionId, sessionDone, onSeek, notify, onStat
     } catch {
       notify("No se pudo copiar; usa el botón MD para descargarla.");
     }
+  };
+
+  const firm = minutes ? minutes.action_items.filter((item) => item.firm) : [];
+  const sendCommitments = async () => {
+    setSending(true);
+    try {
+      const result = await api.sendCommitments(sessionId);
+      notify(result.state === "sent" ? `${result.commitments.length} compromisos al día en Kafka y People.`
+        : result.state === "partial" ? "Alguna app no respondió; vuelve a enviar (no se duplica nada)." : "No hay compromisos con responsable y fecha.");
+      await load();
+    } catch (error) {
+      notify(error.message);
+    }
+    setSending(false);
   };
 
   const noModel = !minutes && model && !model.available;
@@ -146,13 +209,22 @@ export default function Minutes({ sessionId, sessionDone, onSeek, notify, onStat
             </div>
           )}
           <div>
-            <h3 className="label">Acciones y compromisos ({minutes.action_items.length})</h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="label">Acciones y compromisos ({minutes.action_items.length})</h3>
+              {firm.length > 0 && (
+                <button type="button" className="btn btn-sm" disabled={sending} onClick={sendCommitments} data-send-commitments="">
+                  {sending ? "Enviando…" : `Enviar ${firm.length} compromisos a Kafka y People`}
+                </button>
+              )}
+            </div>
             {minutes.action_items.length === 0 ? (
               <p className="help">No se detectaron compromisos con cita en la transcripción.</p>
             ) : (
               <ul className="grid gap-2">
                 {minutes.action_items.map((item, i) => (
-                  <li key={i} className="rounded-md border p-3" style={{ borderColor: "var(--line)" }}>
+                  <li key={item.id || i} id={item.id ? `accion-${item.id}` : undefined} tabIndex={-1} data-action-id={item.id}
+                    aria-current={focus && item.id === focus ? "true" : undefined} className="rounded-md border p-3"
+                    style={{ borderColor: focus && item.id === focus ? "var(--accent)" : "var(--line)", boxShadow: focus && item.id === focus ? "0 0 0 2px var(--accent)" : undefined }}>
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="chip chip-tag">{OWNER_LABEL[item.owner] || item.owner || "¿quién?"}</span>
                       {item.counterpart && <span className="help">para {OWNER_LABEL[item.counterpart] || item.counterpart}</span>}
@@ -163,6 +235,7 @@ export default function Minutes({ sessionId, sessionDone, onSeek, notify, onStat
                       <span className="num font-semibold" style={{ color: "var(--accent)" }}>{fmtClock(item.evidence.start_s)} ▸</span>{" "}
                       {SPEAKER_LABEL[item.evidence.speaker] || item.evidence.speaker}: «{item.evidence.quote}»
                     </button>
+                    {item.firm && <CommitmentSync sessionId={sessionId} item={item} onDone={load} notify={notify} />}
                   </li>
                 ))}
               </ul>

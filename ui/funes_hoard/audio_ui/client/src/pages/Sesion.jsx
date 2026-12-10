@@ -119,7 +119,7 @@ export default function Sesion() {
           {session.status === "done" && <Player sessionId={id} duration={session.duration_s} seekTo={seek} onTime={setTime} chapters={chaptersState && chaptersState.chapters} />}
           {session.status === "processing" && <div className="banner banner-processing">Transcribiendo la sesión completa… el texto provisional se sustituirá al terminar.</div>}
           <Chapters sessionId={id} state={chaptersState} setState={setChaptersState} onSeek={(t) => setSeek({ t })} notify={notify} time={time} />
-          <Minutes sessionId={id} sessionDone={session.status === "done"} onSeek={(t) => setSeek({ t })} notify={notify} onState={setMinutesState} linksOff={isPrivateSession(session)} />
+          <Minutes sessionId={id} sessionDone={session.status === "done"} onSeek={(t) => setSeek({ t })} notify={notify} onState={setMinutesState} linksOff={isPrivateSession(session)} focus={route.query.get("accion")} />
           <section className="panel-white">
             <div className="mb-2 flex items-center justify-between">
               <h2 className="text-[17px] font-semibold">Transcripción</h2>

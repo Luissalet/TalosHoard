@@ -6,6 +6,12 @@ import json
 import time
 
 
+def item_key(kind, text, owner):
+    """Identity of a minutes item: its kind, words and owner. A corrected date keeps the same identity."""
+    key = json.dumps([kind, text, owner], ensure_ascii=False).encode("utf-8")
+    return hashlib.sha256(key).hexdigest()[:24]
+
+
 def _items(row, resolved):
     common = {"session_id": row["id"], "title": row["title"], "project": row["project"], "started_at": row["started_at"]}
     for kind, raw in (("action", row["action_items"]), ("question", row["open_questions"])):
@@ -13,8 +19,7 @@ def _items(row, resolved):
             text, owner, due, at = (entry, None, None, None) if kind == "question" else (
                 entry["action"], entry.get("owner"), entry.get("due_date"), (entry.get("evidence") or {}).get("start_s"),
             )
-            key = json.dumps([kind, text, owner], ensure_ascii=False).encode("utf-8")
-            item_id = hashlib.sha256(key).hexdigest()[:24]
+            item_id = item_key(kind, text, owner)
             yield {**common, "id": item_id, "kind": kind, "text": text, "owner": owner,
                    "due_date": due, "start_s": at, "resolved_at": resolved.get((row["id"], item_id))}
 
