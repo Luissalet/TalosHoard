@@ -126,7 +126,9 @@ def test_publication_related_and_state_follow_the_session_scope(tmp_path):
     state = pub.minutes_state(work["id"])
     assert (state["state"], state["scope"]["sphere"], state["reason"]) == ("sent", "work", "")
     pub.set_mode("file")
-    assert pub.minutes_state(work["id"])["reason"] == "importer_files_personal"
+    # the importer files minutes under the session's own scope too: no warning, the scope is the same either way
+    in_file = pub.minutes_state(work["id"])
+    assert (in_file["state"], in_file["reason"], in_file["scope"]["project"]) == ("importer", "", "Atalaya")
     assert pub.minutes_state(plain["id"])["reason"] == ""
     store.update(work["id"], tags=["privado"])
     with pytest.raises(kn.KnowledgeError) as refused:

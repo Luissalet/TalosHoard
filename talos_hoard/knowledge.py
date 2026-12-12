@@ -468,8 +468,8 @@ class KnowledgePublisher:
         ``state`` is ``not_final`` (no final minutes), ``off`` (publishing off), ``importer`` (Mopple's importer reads
         them from the audio database: file mode, or minutes finished before push was turned on), ``waiting`` (push:
         sent on the next tick), ``sent``, ``queued`` (in the outbox) or ``refused``. ``scope`` is where they are filed
-        (the session's sphere and project). Mopple's importer still reads every set of minutes into the personal sphere,
-        so ``importer`` for minutes of another scope carries ``reason: "importer_files_personal"``.
+        (the session's sphere and project); Mopple's importer files the minutes it reads under that same scope, so both
+        routes end in the same place.
         """
         if not isinstance(session_id, str) or not ID_RE.fullmatch(session_id):
             raise KnowledgeError("bad_id", "id is not a valid session id.")
@@ -484,22 +484,17 @@ class KnowledgePublisher:
             return out
         out["final"] = True
         out["scope"] = self._scope_of(session_id)
-        other_scope = out["scope"] != make_scope("personal")
         if self.mode == "off":
             out["state"] = "off"
             return out
         if self.mode == "file":
             out["state"] = "importer"
-            if other_scope:
-                out["reason"] = "importer_files_personal"
             return out
         with self._lock:
             state = self._state()
             since = state["push_since"]
             if since is not None and float(meeting[2]) < float(since):
                 out["state"] = "importer"
-                if other_scope:
-                    out["reason"] = "importer_files_personal"
             elif uri in state["refused"]:
                 out["state"], out["reason"] = "refused", state["refused"][uri]
             elif uri in state["pushed"]:
