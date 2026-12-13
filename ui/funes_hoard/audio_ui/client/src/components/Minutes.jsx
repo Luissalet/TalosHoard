@@ -40,14 +40,11 @@ function KnowledgeState({ sessionId, minutesAt }) {
   if (!info) return null;
   const scope = state.scope;
   const where = scope ? `${SPHERE_LABEL[scope.sphere] || scope.sphere}${scope.project ? ` · ${scope.project}` : ""}` : "";
-  // Mopple's importer still files every set of minutes it reads under the personal sphere
-  const importerPersonal = state.reason === "importer_files_personal";
   return (
     <p className="help flex flex-wrap items-center gap-2" role="status" data-knowledge-state={state.state}>
       <span className={`chip ${info.cls}`}>{info.chip}</span>
-      <span>{info.text}{state.reason && !importerPersonal ? ` (${state.reason})` : ""}</span>
+      <span>{info.text}{state.reason ? ` (${state.reason})` : ""}</span>
       {where && <span className="chip chip-tag" data-knowledge-scope={scope.sphere}>{`Esfera: ${where}`}</span>}
-      {importerPersonal && <span>Ojo: el importador de la memoria central aún archiva las actas en la esfera personal; con «Envío inmediato» va a la suya.</span>}
       {state.state === "off" && <a href="/static/knowledge.html" className="underline">Abrir Memoria central</a>}
     </p>
   );

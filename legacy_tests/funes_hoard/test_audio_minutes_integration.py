@@ -120,7 +120,10 @@ def test_minutes_get_answers_in_the_shape_other_apps_ask_for(booted):
     assert first["ok"] is True and first["status"] == "ready" and first["cached"] is False
     assert first["minutes_id"] == sid and first["title"] == "Reunión de la reforma" and first["date"] == "2026-10-02"
     assert first["attendees"] == ["Marta", "Pedro"] and first["summary"] == "Se revisa el presupuesto."
-    assert first["action_items"] == [{
+    # Each commitment also carries its stable id and its family address (hoard://talos/minutes/<id>#action:<id>).
+    items = first["action_items"]
+    assert len(items) == 1 and items[0]["id"] and items[0]["address"] == f"hoard://talos/minutes/{sid}#action:{items[0]['id']}"
+    assert [{k: v for k, v in i.items() if k not in ("id", "address")} for i in items] == [{
         "text": "Enviar el presupuesto revisado", "owner": "yo", "counterpart": "Marta", "due": "2026-10-06", "due_text": "el martes",
         "quote": "yo me encargo de enviar el presupuesto revisado a Marta el martes", "t": "00:06"}]
     again = call(booted, "minutes_get", {"minutes_id": sid})
