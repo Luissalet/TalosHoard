@@ -87,7 +87,7 @@ def _person(text: str) -> str | None:
     low = text.lower()
     if low in _ME_WORDS:
         return "yo"
-    if _NOBODY.match(low) or low in _NOT_PEOPLE:
+    if _NOBODY.match(low) or low in _NOT_PEOPLE or "sin identificar" in low:
         return ""
     if re.fullmatch(_NAME, text) and text.split()[0].lower() not in _NOT_NAMES:
         return text
@@ -311,16 +311,17 @@ def read_path(path: str) -> dict:
     source = Path(str(path).strip().strip('"')).expanduser()
     if not source.is_absolute() or not source.exists():
         raise ImportProblem(f"No encuentro {source}. Da la ruta completa de la carpeta de la reunión o del acta.")
-    folder = source if source.is_dir() else source.parent
+    # A folder is told by what it is, not by its name: Baird's end in the time ("Reunión 2030-12-14 10.30").
+    whole = source.is_dir()
+    folder = source if whole else source.parent
+    kind = "" if whole else source.suffix.lower()
+    if not whole and kind not in (".jsonl", ".md", ".markdown", ".txt"):
+        raise ImportProblem(f"{source.name} no es un acta: usa la carpeta de la reunión, su events.jsonl o un archivo .md.")
     files: dict[str, bytes] = {}
-    events = folder / "events.jsonl"
-    if events.is_file() and source.suffix.lower() in ("", ".jsonl", ".md", ".markdown", ".txt") or source.suffix.lower() == ".jsonl":
-        events = source if source.suffix.lower() == ".jsonl" else events
+    events = source if kind == ".jsonl" else folder / "events.jsonl"
+    if events.is_file():
         files["events.jsonl"] = events.read_bytes()
-    if source.is_dir():
-        written = sorted(source.glob("*.md"), key=lambda p: p.stat().st_mtime)
-    else:
-        written = [source] if source.suffix.lower() in (".md", ".markdown", ".txt") else sorted(folder.glob("*.md"), key=lambda p: p.stat().st_mtime)
+    written = [source] if kind in (".md", ".markdown", ".txt") else sorted(folder.glob("*.md"), key=lambda p: p.stat().st_mtime)
     if written:
         files[written[-1].name] = written[-1].read_bytes()
     bundle = read_files(files)

@@ -62,8 +62,8 @@ class Module:
                     raise
                 self.app, self.stack = app, stack
             else:
-                # Close before reporting OFF; calls share this lock and cannot
-                # resume or queue new work while shutdown is in progress.
+                # Close before reporting OFF: no call can start while shutdown is
+                # in progress, and the ones under way are waited for.
                 self.stopping = True
                 try:
                     pending = list(self.requests)
@@ -79,12 +79,22 @@ class Module:
             return self.status()
 
     async def request(self, method, path, **kwargs):
+        # Only the start of a call waits for the module to be on. Calls run side by side: a tool that asks another app
+        # may be asked back by it before it ends, and a long one (minutes, transcription) must not stop the rest.
+        task = asyncio.current_task()
         async with self.lock:
             if self.app is None:
                 raise HTTPException(409, detail={"error": "module_disabled", "module": self.spec["id"]})
-            transport = httpx.ASGITransport(app=self.app)
+            app, nested = self.app, task in self.requests
+            if not nested:
+                self.requests[task] = False
+        try:
+            transport = httpx.ASGITransport(app=app)
             async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
                 return await client.request(method, path, **kwargs)
+        finally:
+            if not nested:
+                self.requests.pop(task, None)
 
 
 def create_runtime(*, name, product, root, data_dir, specs, factory, port):

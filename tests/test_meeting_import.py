@@ -64,7 +64,7 @@ def talos(tmp_path, monkeypatch):
 def _folder(tmp_path, due="15-01-2031", owner="Yo", name="Acta 2030-12-14.md"):
     from datetime import datetime
 
-    folder = tmp_path / "Reunión"
+    folder = tmp_path / "Reunión 2030-12-14 10.30"
     (folder / "frames").mkdir(parents=True, exist_ok=True)
     (folder / "frames" / "f1.jpg").write_bytes(b"\xff\xd8\xff\xe0picture")
     (folder / "events.jsonl").write_text("\n".join(json.dumps(e, ensure_ascii=False) for e in _events()) + "\n{cut", encoding="utf-8")
@@ -123,7 +123,7 @@ def test_owner_day_back_and_forth_and_withdrawal_keep_one_record(talos, tmp_path
     assert talos.receivers.records["people"][key]["person"] == "Carla" and len(talos.receivers.records["people"]) == 2
 
     # The model (or an old copy) writes the minutes again: what the person corrected stays.
-    talos.post("/audio/api/import/meeting", json={"path": str(tmp_path / "Reunión")})
+    talos.post("/audio/api/import/meeting", json={"path": str(tmp_path / "Reunión 2030-12-14 10.30")})
     item = next(i for i in _minutes(talos, sid)["action_items"] if i["id"] == sample["id"])
     assert (item["owner"], item["action"], item["due_date"]) == ("Carla", "Enviar dos muestras de cartón", "2031-01-15")
 
@@ -146,3 +146,32 @@ def test_segments_from_another_app_are_one_session_per_origin(talos):
     assert second["details"]["session_id"] == first["details"]["session_id"] and not second["details"]["created"]
     item = _minutes(talos, first["details"]["session_id"])["action_items"][0]
     assert (item["owner"], item["due_date"], item["evidence"]["quote"]) == ("Bruno", "2031-01-25", "Bruno mide las cajas")
+
+
+def test_the_app_that_receives_can_ask_back_before_the_call_ends(talos, tmp_path, monkeypatch):
+    """Filing the minutes makes Kafka ask Talos for that version while Talos still waits for Kafka."""
+    sid = talos.post("/audio/api/import/meeting", json={"path": str(_folder(tmp_path))}).json()["session_id"]
+    headers = {"Authorization": f"Bearer {talos.app.state.token}"}
+    filed = []
+
+    def kafka(app, tool, args, *, timeout):
+        if tool == "kafka_dossier_prepare":
+            return {"ok": True, "result": {"id": "d1", "reference": {"uri": "hoard://kafka/dossier/d1", "revision": "1"}}}
+        rendered = args["payload"]["rendered"]
+        back = talos.post("/api/agent/call", headers=headers, json={"name": "minutes_revision_get", "arguments": {
+            "minutes_id": sid, "revision": int(rendered["file"]["revision"])}}).json()
+        assert back["sha256"] == rendered["sha256"] and "Versión: " in back["text"]
+        filed.append(args)
+        return {"ok": True, "result": {"status": "done", "request_id": args["request_id"], "result": {"uri": f"hoard://kafka/document/v{len(filed)}", "revision": "x"}}}
+
+    monkeypatch.setattr(meeting_commitments.family, "call", kafka)
+
+    def archive():
+        return talos.post("/api/agent/call", headers=headers, json={"name": "minutes_archive", "arguments": {"session_id": sid}}).json()
+
+    assert archive()["document"].endswith("/v1") and archive()["existing"]
+    sample = _minutes(talos, sid)["action_items"][0]
+    monkeypatch.setattr(meeting_commitments, "send", lambda *a, **k: {"state": "empty"})
+    talos.put(f"/audio/api/sessions/{sid}/minutes/actions/{sample['id']}", json={"due": "2031-02-01"})
+    assert archive()["document"].endswith("/v2")
+    assert filed[1]["payload"]["previous"]["uri"].endswith("/v1") and filed[1]["payload"]["citations"][0]["source"]["locator"] == f"action:{sample['id']}"
