@@ -36,7 +36,20 @@ export const api = {
   minutes: (id) => request("GET", `/audio/api/sessions/${id}/minutes`),
   makeMinutes: (id, body) => request("POST", `/audio/api/sessions/${id}/minutes`, { body }),
   sendCommitments: (id) => request("POST", `/audio/api/sessions/${id}/minutes/commitments`),
-  correctActionDue: (id, itemId, due) => request("PUT", `/audio/api/sessions/${id}/minutes/actions/${encodeURIComponent(itemId)}`, { body: { due } }),
+  correctAction: (id, itemId, patch) => request("PUT", `/audio/api/sessions/${id}/minutes/actions/${encodeURIComponent(itemId)}`, { body: patch }),
+  archiveMinutes: (id) => request("POST", `/audio/api/sessions/${id}/minutes/archive`),
+  minutesRevision: async (id, revision) => {
+    const response = await fetch(`/audio/api/sessions/${id}/minutes/revisions/${revision}`);
+    if (!response.ok) throw new Error(`Error ${response.status}`);
+    return response.text();
+  },
+  frameUrl: (id, frame) => `/audio/api/sessions/${id}/frames/${encodeURIComponent(frame)}`,
+  importMeeting: (body) => request("POST", "/audio/api/import/meeting", { body }),
+  importMeetingFiles: (files) => {
+    const form = new FormData();
+    for (const file of files) form.append("files", file, file.name);
+    return request("POST", "/audio/api/import/meeting/files", { form });
+  },
   minutesMarkdown: async (id) => {
     const response = await fetch(`/audio/api/sessions/${id}/minutes?format=md`);
     if (!response.ok) throw new Error(`Error ${response.status}`);

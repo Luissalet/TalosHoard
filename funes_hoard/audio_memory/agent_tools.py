@@ -13,9 +13,9 @@ from funes_hoard.hoard_link.agentkit import Empty, Tool, ann as _ann
 
 from .export import FORMATS, hms, render
 from .importer import ALLOWED_EXT, MAX_UPLOAD_BYTES
-from . import meeting_commitments
+from . import meeting_commitments, meeting_import, minutes_revisions
 from .commitment_transfer import transfer_commitments
-from .follow_up import follow_up, set_resolved
+from .follow_up import follow_up
 from .minutes import family_view
 from .services import Services
 from .timeparse import TIME_HELP, iso_local, parse_bound
@@ -153,6 +153,42 @@ class ActionDueArgs(BaseModel):
     session_id: str = Field(..., min_length=1, max_length=64)
     item_id: str = Field(..., min_length=1, max_length=64, description="Id of the action item (scribe_minutes gives it).")
     due: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$", description="Corrected day, YYYY-MM-DD.")
+
+
+class ActionCorrectArgs(BaseModel):
+    session_id: str = Field(..., min_length=1, max_length=64)
+    item_id: str = Field(..., min_length=1, max_length=64, description="Id of the action item (scribe_minutes gives it).")
+    due: str | None = Field(None, pattern=r"^(\d{4}-\d{2}-\d{2})?$", description="Corrected day, YYYY-MM-DD; empty text removes it.")
+    owner: str | None = Field(None, max_length=80, description="Who does it: a name, or yo for the user; empty text leaves nobody.")
+    counterpart: str | None = Field(None, max_length=80, description="Who it is for.")
+    action: str | None = Field(None, max_length=300, description="Corrected words of the agreement.")
+
+
+class MinutesRevisionArgs(BaseModel):
+    minutes_id: str = Field(..., min_length=1, max_length=64)
+    revision: int | None = Field(None, ge=1, description="Version number. Default: the current one.")
+    list_all: bool = Field(False, description="Also list every version with what each one changed and where it was filed.")
+
+
+class MinutesArchiveArgs(BaseModel):
+    session_id: str = Field(..., min_length=1, max_length=64)
+    dossier: str = Field("", max_length=200, description="Existing Kafka dossier (id or hoard://kafka/dossier address). Default: the dossier of this meeting, created the first time.")
+
+
+class MeetingImportArgs(BaseModel):
+    path: str = Field("", max_length=1024, description="Absolute path of the meeting folder, its events.jsonl or a minutes file (.md). Empty: the last meeting of Baird's meeting mode.")
+    session_id: str = Field("", max_length=64, description="Write the imported minutes as a new version of this session. Default: the session of the same meeting, or a new one.")
+    title: str = Field("", max_length=200)
+
+
+class SegmentsArgs(BaseModel):
+    v: Literal[1] = 1
+    request_id: str = Field(..., min_length=1, max_length=120, description="Reused for a retry.")
+    flow_id: str = ""
+    origin: dict = Field(..., description="The recording or meeting the segments come from {uri, revision}. The same origin updates the same session.")
+    scope: dict = Field(default_factory=dict, description="{sphere personal|work|freelance, project}.")
+    project: dict | None = None
+    payload: dict = Field(..., description="{segments: [{key, start_ms, end_ms, text, speaker}], language, media (optional), title, started_at (ISO), markdown (optional, minutes already written)}.")
 
 
 class AgendaChangeArgs(BaseModel):
@@ -361,7 +397,7 @@ def run_follow_up(svc: Services, a: FollowUpArgs):
 
 
 def run_follow_up_set(svc: Services, a: FollowUpSetArgs):
-    return set_resolved(svc.db, a.session_id, a.item_id, a.resolved)
+    return meeting_commitments.resolve(svc, a.session_id, a.item_id, a.resolved)
 
 
 def run_commitment_transfer(svc: Services, a: CommitmentTransferArgs):
@@ -376,6 +412,34 @@ def run_minutes_commitments_send(svc: Services, a: MinutesCommitmentsSendArgs):
 def run_action_due(svc: Services, a: ActionDueArgs):
     _require(svc, a.session_id)
     return meeting_commitments.set_due(svc, a.session_id, a.item_id, a.due)
+
+
+def run_action_correct(svc: Services, a: ActionCorrectArgs):
+    _require(svc, a.session_id)
+    return meeting_commitments.correct(svc, a.session_id, a.item_id, {"due": a.due, "owner": a.owner, "counterpart": a.counterpart, "action": a.action})
+
+
+def run_minutes_revision(svc: Services, a: MinutesRevisionArgs):
+    _require(svc, a.minutes_id)
+    version = meeting_commitments.revision_text(svc, a.minutes_id, a.revision)
+    version.pop("content")
+    if a.list_all:
+        version["revisions"] = [{**row, "created_at": iso_local(row["created_at"])} for row in minutes_revisions.listing(svc.db, a.minutes_id)]
+    return version
+
+
+def run_minutes_archive(svc: Services, a: MinutesArchiveArgs):
+    _require(svc, a.session_id)
+    return meeting_commitments.archive(svc, a.session_id, a.dossier.strip())
+
+
+def run_meeting_import(svc: Services, a: MeetingImportArgs):
+    bundle = meeting_import.read_path(a.path) if a.path.strip() else meeting_import.read_baird()
+    return meeting_import.adopt(svc, bundle, title=a.title.strip(), session_id=a.session_id.strip())
+
+
+def run_minutes_from_segments(svc: Services, a: SegmentsArgs):
+    return meeting_import.from_segments(svc, a.model_dump(exclude_none=True))
 
 
 def run_agenda_apply_change(svc: Services, a: AgendaChangeArgs):
@@ -555,6 +619,32 @@ TOOLS: list[Tool] = [
          "Corrige la fecha de un acuerdo del acta.\nThe item keeps its id; Kafka and People get the new day on the same records.\n"
          "Sinónimos: cambia la fecha del acuerdo, corrige el plazo del acta, mueve el compromiso",
          ActionDueArgs, _ann(False, False, True), run_action_due),
+    Tool("minutes_action_correct", "Correct who, when or what of an action item of the minutes; its deadline and appointment follow / "
+         "Corrige responsable, fecha o texto de un acuerdo del acta.\nOnly the fields given change. The item keeps its id, so Kafka and "
+         "People change the same deadline and appointment; without owner or day they are cancelled there. Each correction is a version "
+         "of the minutes and survives writing them again.\n"
+         "Sinónimos: cambia el responsable del acuerdo, lo hace otra persona, corrige el acta, reasigna el compromiso",
+         ActionCorrectArgs, _ann(False, False, True), run_action_correct),
+    Tool("minutes_revision_get", "One version of the minutes as Markdown, with its hash, and the list of versions / Versiones del acta.\n"
+         "Returns {revision, text, sha256, size_bytes, filename}; list_all adds every version with what changed in each agreement "
+         "and the document it was filed as.\nSinónimos: historial del acta, qué cambió en el acta, versión anterior del acta",
+         MinutesRevisionArgs, _ann(True), run_minutes_revision),
+    Tool("minutes_archive", "File the current version of the minutes in its Kafka dossier / Archiva el acta en su expediente de Kafka.\n"
+         "The first time it prepares a dossier for the meeting (or uses the one given). A later version goes to the same dossier, "
+         "linked to the previous one, with each agreement as a citation that opens its exact place. Filing the same version again "
+         "returns the document it already has.\nSinónimos: guarda el acta en Kafka, expediente de la reunión, archivar acta",
+         MinutesArchiveArgs, _ann(False, False, True), run_minutes_archive),
+    Tool("meeting_import", "Import a meeting written by Baird's meeting mode, or a reviewed minutes file / Importa un acta de Baird.\n"
+         "Without path it asks Baird for its last finished meeting; path is the meeting folder, its events.jsonl or a Markdown file. "
+         "Creates a session with the transcript and minutes: agreements, tasks with owner and day, corrections, open doubts, missing "
+         "intervals and the picture of each moment. The same meeting again, or a corrected copy, is a new version of the same session "
+         "and its agreements keep their deadline and appointment.\n"
+         "Sinónimos: trae el acta de Baird, importa la reunión, sube el acta corregida, segunda versión del acta",
+         MeetingImportArgs, _ann(False, False, True), run_meeting_import),
+    Tool("minutes_from_segments", "Create or update the session and minutes of a meeting from timed segments sent by another app / "
+         "Acta a partir de intervalos.\nFor apps that transcribe. Times are milliseconds from the start. The same origin updates the same "
+         "session; with markdown the minutes are the given ones, otherwise the local model writes them. Reusing the request id returns "
+         "the saved receipt.", SegmentsArgs, _ann(False, False, True), run_minutes_from_segments),
     Tool("agenda_apply_change", "Receive a date or state corrected in another app for a commitment of the minutes / "
          "Recibe una corrección de fecha de un compromiso del acta.\nFor apps that hold a commitment sent by minutes_commitments_send "
          "(payload.original is its hoard://talos/minutes address and payload.key its id). Talos stores the new day in the minutes and "

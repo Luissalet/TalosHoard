@@ -51,18 +51,47 @@ function KnowledgeState({ sessionId, minutesAt }) {
 }
 
 const APP_LABEL = { kafka: "Plazo en Kafka", people: "Cita en People" };
+const FIELD_LABEL = { due_date: "fecha", owner: "responsable", counterpart: "para quién", action: "texto", summary: "resumen", decisions: "decisiones", open_questions: "preguntas" };
+const REASON_LABEL = { generated: "Escrita por el modelo", imported: "Importada", corrected: "Corregida a mano", previous: "Primera versión", restored: "Recuperada" };
+const day = (iso) => (iso ? iso.split("-").reverse().join("-") : "sin fecha");
 
-/** Where a firm commitment was delivered (deadline and appointment) and the field to correct its day everywhere. */
-function CommitmentSync({ sessionId, item, onDone, notify }) {
+/** The pictures of a moment, kept from the meeting's shared screen. */
+function Pictures({ sessionId, frames }) {
+  if (!frames || !frames.length) return null;
+  return (
+    <span className="mt-2 flex flex-wrap gap-2" data-minute-pictures="">
+      {frames.map((frame) => (
+        <a key={frame} href={api.frameUrl(sessionId, frame)} target="_blank" rel="noreferrer" aria-label={`Ver la pantalla de ese momento (${frame})`}>
+          <img src={api.frameUrl(sessionId, frame)} alt={`Pantalla en ese momento (${frame})`} loading="lazy"
+            className="rounded border" style={{ maxHeight: 96, maxWidth: "100%", borderColor: "var(--line)" }} />
+        </a>
+      ))}
+    </span>
+  );
+}
+
+/** Who, when and what of one agreement, corrected in place: its deadline and its appointment follow. */
+function Agreement({ sessionId, item, onDone, notify }) {
+  const [owner, setOwner] = useState(item.owner || "");
   const [due, setDue] = useState(item.due_date || "");
+  const [words, setWords] = useState(null);
   const [saving, setSaving] = useState(false);
-  useEffect(() => setDue(item.due_date || ""), [item.due_date]);
-  const save = async () => {
-    if (!due || due === item.due_date) return;
+  useEffect(() => { setOwner(item.owner || ""); setDue(item.due_date || ""); setWords(null); }, [item.owner, item.due_date, item.action]);
+  const patch = {};
+  if (owner.trim() !== (item.owner || "")) patch.owner = owner.trim();
+  if (due !== (item.due_date || "")) patch.due = due;
+  if (words !== null && words.trim() && words.trim() !== item.action) patch.action = words.trim();
+  const dirty = Object.keys(patch).length > 0;
+  const save = async (event) => {
+    event.preventDefault();
+    if (!dirty) return;
     setSaving(true);
     try {
-      const result = await api.correctActionDue(sessionId, item.id, due);
-      notify(result.sent && result.sent.state === "partial" ? "Fecha corregida en el acta; alguna app no respondió, vuelve a enviar." : "Fecha corregida en el acta, el plazo y la cita.");
+      const result = await api.correctAction(sessionId, item.id, patch);
+      const sent = result.sent || {};
+      const touched = (sent.commitments || []).length || (sent.withdrawn || []).length;
+      notify(sent.state === "partial" ? "Corregido en el acta; alguna app no respondió, vuelve a enviar."
+        : touched ? "Corregido en el acta, el plazo y la cita." : "Corregido en el acta.");
       onDone();
     } catch (error) {
       notify(error.message);
@@ -70,23 +99,101 @@ function CommitmentSync({ sessionId, item, onDone, notify }) {
     setSaving(false);
   };
   const delivered = item.delivered || {};
+  const sentAnywhere = Object.keys(delivered).length > 0;
+  const uris = Object.values(delivered).map((info) => info.uri).filter(Boolean);
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px]" data-commitment-sync={item.id}>
-      <label className="help" htmlFor={`due-${item.id}`}>Fecha</label>
-      <input id={`due-${item.id}`} type="date" className="field field-sm w-auto" value={due} onChange={(e) => setDue(e.target.value)} />
-      <button type="button" className="btn btn-sm" disabled={saving || !due || due === item.due_date} onClick={save}>Corregir fecha</button>
-      {Object.keys(APP_LABEL).map((app) => {
-        const info = delivered[app];
-        if (!info) return <span key={app} className="chip">{APP_LABEL[app]}: sin enviar</span>;
-        return <span key={app} className={`chip ${info.state === "done" ? "chip-ok" : "chip-warn"}`} title={info.uri || info.detail}
-          data-delivered={app}>{APP_LABEL[app]}: {info.state === "done" ? `al día (${info.due})` : "pendiente"}</span>;
-      })}
-    </div>
+    <form className="mt-2 grid gap-2 text-[13px]" onSubmit={save} data-commitment-sync={item.id}>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="grid gap-1" htmlFor={`owner-${item.id}`}><span className="help">Responsable</span>
+          <input id={`owner-${item.id}`} className="field field-sm" style={{ width: 150 }} list={`people-${sessionId}`} placeholder="yo o un nombre" maxLength={80}
+            value={owner} onChange={(e) => setOwner(e.target.value)} />
+        </label>
+        <label className="grid gap-1" htmlFor={`due-${item.id}`}><span className="help">Fecha</span>
+          <input id={`due-${item.id}`} type="date" className="field field-sm w-auto" value={due} onChange={(e) => setDue(e.target.value)} />
+        </label>
+        {words === null && <button type="button" className="btn btn-sm" onClick={() => setWords(item.action)}>Editar texto</button>}
+        <button type="submit" className="btn btn-sm btn-primary" disabled={saving || !dirty} data-correct-action="">{saving ? "Guardando…" : "Guardar corrección"}</button>
+      </div>
+      {words !== null && <textarea className="field" rows={2} maxLength={300} value={words} onChange={(e) => setWords(e.target.value)} aria-label="Texto del acuerdo" />}
+      {item.corrected && (
+        <p className="help" data-corrected="">
+          {Object.entries(item.corrected).map(([field, change]) => `${FIELD_LABEL[field] || field}: antes «${field === "due_date" ? day(change.from) : change.from || "nadie"}»`).join(" · ")}
+        </p>
+      )}
+      {(item.firm || sentAnywhere) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {Object.keys(APP_LABEL).map((app) => {
+            const info = delivered[app];
+            if (!info) return <span key={app} className="chip">{APP_LABEL[app]}: sin enviar</span>;
+            return <span key={app} className={`chip ${info.state === "done" ? "chip-ok" : "chip-warn"}`} title={info.detail || info.uri}
+              data-delivered={app}>{APP_LABEL[app]}: {info.state === "done" ? `al día (${day(info.due)})` : info.state === "withdrawn" ? "cancelado" : "pendiente"}</span>;
+          })}
+          {uris.length > 0 && <span className="[overflow-wrap:anywhere]" data-delivered-links="">{uris.join("  ")}</span>}
+        </div>
+      )}
+    </form>
+  );
+}
+
+/** Every version of the minutes: what each one changed, its text and the document it was filed as. */
+function Versions({ sessionId, minutes, onDone, notify }) {
+  const [text, setText] = useState(null);
+  const [filing, setFiling] = useState(false);
+  const revisions = minutes.revisions || [];
+  const filed = minutes.archive;
+  const current = filed && filed.revision === minutes.revision;
+  const show = async (revision) => {
+    if (text && text.revision === revision) { setText(null); return; }
+    try {
+      setText({ revision, body: await api.minutesRevision(sessionId, revision) });
+    } catch (error) {
+      notify(error.message);
+    }
+  };
+  const file = async () => {
+    setFiling(true);
+    try {
+      const result = await api.archiveMinutes(sessionId);
+      notify(result.existing ? "Esta versión ya estaba archivada." : `Versión ${result.revision} archivada en su expediente de Kafka.`);
+      onDone();
+    } catch (error) {
+      notify(error.message);
+    }
+    setFiling(false);
+  };
+  const describe = (change) => change.kind === "section" ? `Cambian ${FIELD_LABEL[change.field] || change.field}`
+    : change.kind === "added" ? `Nuevo: ${change.text}` : change.kind === "removed" ? `Retirado: ${change.text}`
+      : `${change.text}: ${FIELD_LABEL[change.field]} de «${change.field === "due_date" ? day(change.from) : change.from || "nadie"}» a «${change.field === "due_date" ? day(change.to) : change.to || "nadie"}»`;
+  return (
+    <details data-minutes-versions="">
+      <summary className="label cursor-pointer">Versiones del acta ({Math.max(1, revisions.length)})</summary>
+      <div className="mt-2 grid gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className="btn btn-sm" disabled={filing || current} onClick={file} data-archive-minutes="">
+            {filing ? "Archivando…" : current ? "Versión actual archivada en Kafka" : filed ? "Archivar la nueva versión en Kafka" : "Archivar en un expediente de Kafka"}
+          </button>
+          {filed && <span className="text-[13px] [overflow-wrap:anywhere]">{filed.dossier}</span>}
+        </div>
+        <ol className="grid gap-2">
+          {revisions.map((row) => (
+            <li key={row.revision} className="rounded-md border p-2 text-[13px]" style={{ borderColor: "var(--line)" }}>
+              <div className="flex flex-wrap items-center gap-2">
+                <strong>Versión {row.revision}</strong><span className="help">{REASON_LABEL[row.reason] || row.reason} · {fmtDateTime(row.created_at)}</span>
+                <button type="button" className="btn btn-sm" onClick={() => show(row.revision)}>{text && text.revision === row.revision ? "Ocultar" : "Ver"}</button>
+                {row.archived && <span className="[overflow-wrap:anywhere]">{row.archived.document}</span>}
+              </div>
+              {row.changes.length > 0 && <ul className="mt-1 list-disc pl-5">{row.changes.map((change, i) => <li key={i}>{describe(change)}</li>)}</ul>}
+              {text && text.revision === row.revision && <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap rounded border p-2 text-[12px]" style={{ borderColor: "var(--line)" }}>{text.body}</pre>}
+            </li>
+          ))}
+        </ol>
+      </div>
+    </details>
   );
 }
 
 /** Meeting minutes of a finished session: summary, decisions, action items with evidence, open questions. */
-export default function Minutes({ sessionId, sessionDone, onSeek, notify, onState, linksOff = false, focus = null }) {
+export default function Minutes({ sessionId, sessionDone, onSeek, onShow, notify, onState, linksOff = false, focus = null }) {
   const [state, setState] = useState(null);
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
@@ -124,6 +231,9 @@ export default function Minutes({ sessionId, sessionDone, onSeek, notify, onStat
       focused.current = focus;
       node.scrollIntoView({ block: "center" });
       node.focus({ preventScroll: true });
+      // The sentence of the agreement too: its line of the transcript and its second, ready to play.
+      const item = state.minutes.action_items.find((entry) => entry.id === focus);
+      if (item && onShow && !item.evidence.from_minutes) onShow(item.evidence.start_s);
     }
   }, [focusReady, focus]);
 
@@ -150,11 +260,17 @@ export default function Minutes({ sessionId, sessionDone, onSeek, notify, onStat
   };
 
   const firm = minutes ? minutes.action_items.filter((item) => item.firm) : [];
+  const gone = (minutes && minutes.withdrawn) || [];
+  const acta = (minutes && minutes.stats && minutes.stats.acta) || {};
+  const said = new Map((acta.decisions || []).map((d) => [d.text, d]));
+  const moment = (at) => at == null ? null : (
+    <button type="button" className="btn-link num" onClick={() => onSeek && onSeek(at)} aria-label={`Ir al ${fmtClock(at)}`}>{fmtClock(at)} ▸</button>
+  );
   const sendCommitments = async () => {
     setSending(true);
     try {
       const result = await api.sendCommitments(sessionId);
-      notify(result.state === "sent" ? `${result.commitments.length} compromisos al día en Kafka y People.`
+      notify(result.state === "sent" ? `${result.commitments.length} compromisos al día en Kafka y People${result.withdrawn.length ? `; ${result.withdrawn.length} cancelados` : ""}.`
         : result.state === "partial" ? "Alguna app no respondió; vuelve a enviar (no se duplica nada)." : "No hay compromisos con responsable y fecha.");
       await load();
     } catch (error) {
@@ -193,7 +309,7 @@ export default function Minutes({ sessionId, sessionDone, onSeek, notify, onStat
       {minutes && (
         // «Enlaces de la familia»: hoard:// URIs written in the minutes become links to their place (not for a private
         // session); the block is created again whenever the minutes change.
-        <FamilyLinks version={`${minutes.created_at}|${minutes.summary}|${JSON.stringify([minutes.decisions, minutes.open_questions, minutes.action_items])}`}
+        <FamilyLinks version={`${minutes.created_at}|${minutes.summary}|${JSON.stringify([minutes.decisions, minutes.open_questions, minutes.action_items, minutes.archive])}`}
           off={linksOff} lang="es" className="grid gap-4 text-[14px]">
           <div>
             <h3 className="label">Resumen</h3>
@@ -202,18 +318,27 @@ export default function Minutes({ sessionId, sessionDone, onSeek, notify, onStat
           {minutes.decisions.length > 0 && (
             <div>
               <h3 className="label">Decisiones</h3>
-              <ul className="list-disc pl-5">{minutes.decisions.map((d, i) => <li key={i}>{d}</li>)}</ul>
+              <ul className="list-disc pl-5">{minutes.decisions.map((d, i) => {
+                const detail = said.get(d);
+                return <li key={i}>{d} {detail && moment(detail.start_s)}{detail && <Pictures sessionId={sessionId} frames={detail.frames} />}</li>;
+              })}</ul>
             </div>
           )}
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="label">Acciones y compromisos ({minutes.action_items.length})</h3>
-              {firm.length > 0 && (
+              {(firm.length > 0 || gone.length > 0) && (
                 <button type="button" className="btn btn-sm" disabled={sending} onClick={sendCommitments} data-send-commitments="">
                   {sending ? "Enviando…" : `Enviar ${firm.length} compromisos a Kafka y People`}
                 </button>
               )}
             </div>
+            {gone.length > 0 && (
+              <p className="help mb-2" role="status" data-withdrawn="">
+                Esta versión ya no incluye {gone.map((item) => `«${item.text}»`).join(", ")}: al enviar se cancelan su plazo y su cita.
+              </p>
+            )}
+            <datalist id={`people-${sessionId}`}><option value="yo" />{minutes.participants.map((p) => <option key={p} value={p} />)}</datalist>
             {minutes.action_items.length === 0 ? (
               <p className="help">No se detectaron compromisos con cita en la transcripción.</p>
             ) : (
@@ -228,16 +353,31 @@ export default function Minutes({ sessionId, sessionDone, onSeek, notify, onStat
                       {whenOf(item) && <span className="chip chip-warn">{whenOf(item)}</span>}
                     </div>
                     <div className="mt-1 font-semibold">{item.action}</div>
-                    <button type="button" className="mt-1 block w-full text-left help" onClick={() => onSeek && onSeek(item.evidence.start_s)} aria-label={`Escuchar desde ${fmtClock(item.evidence.start_s)}`}>
-                      <span className="num font-semibold" style={{ color: "var(--accent)" }}>{fmtClock(item.evidence.start_s)} ▸</span>{" "}
-                      {SPEAKER_LABEL[item.evidence.speaker] || item.evidence.speaker}: «{item.evidence.quote}»
-                    </button>
-                    {item.firm && <CommitmentSync sessionId={sessionId} item={item} onDone={load} notify={notify} />}
+                    {item.evidence.from_minutes ? <p className="help mt-1">Escrito en el acta, sin frase localizada en la transcripción.</p> : (
+                      <button type="button" className="mt-1 block w-full text-left help" onClick={() => onSeek && onSeek(item.evidence.start_s)} aria-label={`Ir a la frase, ${fmtClock(item.evidence.start_s)}`}>
+                        <span className="num font-semibold" style={{ color: "var(--accent)" }}>{fmtClock(item.evidence.start_s)} ▸</span>{" "}
+                        {SPEAKER_LABEL[item.evidence.speaker] || item.evidence.speaker}: «{item.evidence.quote}»
+                      </button>
+                    )}
+                    <Pictures sessionId={sessionId} frames={item.evidence.frames} />
+                    <Agreement sessionId={sessionId} item={item} onDone={load} notify={notify} />
                   </li>
                 ))}
               </ul>
             )}
           </div>
+          {(acta.rectifications || []).length > 0 && (
+            <div data-rectifications="">
+              <h3 className="label">Propuestas y rectificaciones</h3>
+              <ul className="list-disc pl-5">{acta.rectifications.map((r, i) => <li key={i}>{r.text} {moment(r.start_s)}<Pictures sessionId={sessionId} frames={r.frames} /></li>)}</ul>
+            </div>
+          )}
+          {(acta.marks || []).length > 0 && (
+            <div>
+              <h3 className="label">Momentos marcados</h3>
+              <ul className="list-disc pl-5">{acta.marks.map((m, i) => <li key={i}>{m.text} {moment(m.start_s)}<Pictures sessionId={sessionId} frames={m.frames} /></li>)}</ul>
+            </div>
+          )}
           {minutes.open_questions.length > 0 && (
             <div>
               <h3 className="label">Preguntas abiertas</h3>
@@ -250,7 +390,14 @@ export default function Minutes({ sessionId, sessionDone, onSeek, notify, onStat
               {minutes.participants.map((p) => <span key={p} className="chip chip-tag">{p}</span>)}
             </div>
           )}
-          <p className="help">Escrita por {minutes.model || "el modelo local"} el {fmtDateTime(minutes.created_at)}. Cada compromiso lleva la cita literal de la transcripción: compruébala antes de fiarte.</p>
+          {(acta.missing || []).length > 0 && (
+            <div>
+              <h3 className="label">Tramos que faltan</h3>
+              <ul className="list-disc pl-5">{acta.missing.map((line, i) => <li key={i}>{line}</li>)}</ul>
+            </div>
+          )}
+          <Versions sessionId={sessionId} minutes={minutes} onDone={load} notify={notify} />
+          <p className="help">{acta.source ? "Importada" : `Escrita por ${minutes.model || "el modelo local"}`} el {fmtDateTime(minutes.created_at)}. Cada compromiso lleva la cita literal de la transcripción: compruébala antes de fiarte.</p>
           <KnowledgeState sessionId={sessionId} minutesAt={minutes.created_at} />
         </FamilyLinks>
       )}

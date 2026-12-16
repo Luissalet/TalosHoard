@@ -12,10 +12,10 @@ from fastapi.responses import FileResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from ..audio.wav import peaks as compute_peaks, read_wav
-from .. import meeting_commitments
+from .. import meeting_commitments, meeting_import, minutes_revisions
 from ..commitment_transfer import transfer_commitments
 from ..export import FORMATS, MIME, render
-from ..follow_up import follow_up, set_resolved
+from ..follow_up import follow_up
 from ..importer import MAX_UPLOAD_BYTES
 from ..minutes import render_minutes_md
 from ..live import live_events
@@ -123,12 +123,20 @@ def _with_commitments(svc, session_id: str, view: dict) -> dict:
     if minutes:
         delivered = meeting_commitments.links(svc.db, session_id)
         items = meeting_commitments.with_ids(minutes.get("action_items") or [])
-        view = {**view, "minutes": {**minutes, "action_items": [{**i, "delivered": delivered.get(i["id"], {})} for i in items]}}
+        gone = [{"id": i["id"], "text": i["action"], "apps": i["apps"]} for i in meeting_commitments.withdrawn(svc.db, session_id, minutes)]
+        revisions = minutes_revisions.listing(svc.db, session_id)
+        view = {**view, "minutes": {**minutes, "action_items": [{**i, "delivered": delivered.get(i["id"], {})} for i in items], "withdrawn": gone,
+                                    "revision": revisions[0]["revision"] if revisions else 1, "revisions": revisions,
+                                    "archive": meeting_commitments.archive_of(svc.db, session_id)}}
     return view
 
 
-class ActionDueBody(BaseModel):
-    due: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$")
+class ActionBody(BaseModel):
+    """Only the fields sent change; "" clears the day, the owner or the counterpart."""
+    due: str | None = Field(None, pattern=r"^(\d{4}-\d{2}-\d{2})?$")
+    owner: str | None = Field(None, max_length=80)
+    counterpart: str | None = Field(None, max_length=80)
+    action: str | None = Field(None, max_length=300)
 
 
 @router.post("/{session_id}/minutes/commitments")
@@ -143,14 +151,52 @@ def send_minutes_commitments(request: Request, session_id: str):
 
 
 @router.put("/{session_id}/minutes/actions/{item_id}")
-def correct_action_due(request: Request, session_id: str, item_id: str, body: ActionDueBody):
-    """Correct the day of one action item; its deadline and appointment move with it."""
+def correct_action(request: Request, session_id: str, item_id: str, body: ActionBody):
+    """Correct the day, the owner or the words of one action item; its deadline and appointment follow."""
     svc = services(request)
     require_session(svc, session_id)
     try:
-        return meeting_commitments.set_due(svc, session_id, item_id, body.due)
+        return meeting_commitments.correct(svc, session_id, item_id, body.model_dump())
     except (LookupError, ValueError) as error:
         raise _lookup(error) from error
+
+
+@router.get("/{session_id}/minutes/revisions/{revision}")
+def minutes_revision(request: Request, session_id: str, revision: int):
+    """One version of the minutes as Markdown."""
+    svc = services(request)
+    require_session(svc, session_id)
+    try:
+        version = meeting_commitments.revision_text(svc, session_id, revision)
+    except LookupError as error:
+        raise _lookup(error) from error
+    return PlainTextResponse(version["text"], media_type=MIME["md"])
+
+
+class ArchiveBody(BaseModel):
+    dossier: str = Field("", max_length=200)
+
+
+@router.post("/{session_id}/minutes/archive")
+def archive_minutes(request: Request, session_id: str, body: ArchiveBody | None = None):
+    """File the current version of the minutes in the dossier of the meeting in Kafka."""
+    svc = services(request)
+    require_session(svc, session_id)
+    try:
+        return meeting_commitments.archive(svc, session_id, (body or ArchiveBody()).dossier.strip())
+    except (LookupError, ValueError, RuntimeError) as error:
+        raise _lookup(error) from error
+
+
+@router.get("/{session_id}/frames/{frame}")
+def frame(request: Request, session_id: str, frame: str):
+    """The picture of a moment cited by the minutes of an imported meeting."""
+    svc = services(request)
+    require_session(svc, session_id)
+    file = meeting_import.picture_file(svc, session_id, frame)
+    if file is None:
+        raise HTTPException(404, "That picture is not kept with this session.")
+    return FileResponse(file, media_type="image/jpeg")
 
 
 @router.post("/{session_id}/minutes", status_code=202)
@@ -205,7 +251,7 @@ def list_follow_up(request: Request, project: str | None = None, state: Literal[
 @router.put("/follow-ups/{session_id}/{item_id}")
 def update_follow_up(request: Request, session_id: str, item_id: str, body: FollowUpBody):
     try:
-        return set_resolved(services(request).db, session_id, item_id, body.resolved)
+        return meeting_commitments.resolve(services(request), session_id, item_id, body.resolved)
     except LookupError as error:
         raise _lookup(error) from error
 
@@ -354,6 +400,33 @@ def export(request: Request, session_id: str, format: str = Query("txt", alias="
 
 
 import_router = APIRouter(prefix="/api")
+
+
+class MeetingImportBody(BaseModel):
+    path: str = Field("", max_length=1024)
+    session_id: str = Field("", max_length=64)
+    title: str = Field("", max_length=200)
+
+
+@import_router.post("/import/meeting", status_code=201)
+def import_meeting(request: Request, body: MeetingImportBody):
+    """The last meeting of Baird's meeting mode, or the one in a folder or minutes file of this computer."""
+    try:
+        bundle = meeting_import.read_path(body.path) if body.path.strip() else meeting_import.read_baird()
+        return meeting_import.adopt(services(request), bundle, title=body.title.strip(), session_id=body.session_id.strip())
+    except (LookupError, ValueError, OSError) as error:
+        raise _lookup(error) from error
+
+
+@import_router.post("/import/meeting/files", status_code=201)
+async def import_meeting_files(request: Request, files: list[UploadFile] = File(...), session_id: str = Form(""), title: str = Form("")):
+    """A meeting from chosen files: the minutes (.md) and, if there are, events.jsonl and its pictures."""
+    read = {(file.filename or f"file{index}"): await file.read() for index, file in enumerate(files)}
+    svc = services(request)
+    try:
+        return await asyncio.to_thread(lambda: meeting_import.adopt(svc, meeting_import.read_files(read), title=title.strip()[:200], session_id=session_id.strip()))
+    except (LookupError, ValueError) as error:
+        raise _lookup(error) from error
 
 
 @import_router.post("/import", status_code=201)

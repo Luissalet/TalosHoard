@@ -61,8 +61,11 @@ export default function Sesion() {
   });
   useEffect(() => {
     const t = Number(route.query.get("t"));
-    if (session && session.status === "done" && Number.isFinite(t) && t > 0) setSeek({ t });
+    if (session && session.status === "done" && Number.isFinite(t) && t > 0) goTo(t);
   }, [session && session.status, route.query]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A meeting imported with its transcript has no audio: the moment is shown in the text.
+  const silent = !!session && session.origin === "baird" && !session.audio_path;
+  const goTo = (t, play = true) => { if (silent) setTime(t + 0.01); else setSeek({ t, play }); };
 
   if (missing) return <p className="help">Esta sesión no existe (puede que se haya borrado). <a href="#/sesiones" className="btn-link">Volver</a></p>;
   if (!session) return <p className="help">Cargando…</p>;
@@ -116,10 +119,10 @@ export default function Sesion() {
       </div>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="grid gap-4">
-          {session.status === "done" && <Player sessionId={id} duration={session.duration_s} seekTo={seek} onTime={setTime} chapters={chaptersState && chaptersState.chapters} />}
+          {session.status === "done" && !silent && <Player sessionId={id} duration={session.duration_s} seekTo={seek} onTime={setTime} chapters={chaptersState && chaptersState.chapters} />}
           {session.status === "processing" && <div className="banner banner-processing">Transcribiendo la sesión completa… el texto provisional se sustituirá al terminar.</div>}
-          <Chapters sessionId={id} state={chaptersState} setState={setChaptersState} onSeek={(t) => setSeek({ t })} notify={notify} time={time} />
-          <Minutes sessionId={id} sessionDone={session.status === "done"} onSeek={(t) => setSeek({ t })} notify={notify} onState={setMinutesState} linksOff={isPrivateSession(session)} focus={route.query.get("accion")} />
+          <Chapters sessionId={id} state={chaptersState} setState={setChaptersState} onSeek={goTo} notify={notify} time={time} />
+          <Minutes sessionId={id} sessionDone={session.status === "done"} onSeek={goTo} onShow={(t) => goTo(t, false)} notify={notify} onState={setMinutesState} linksOff={isPrivateSession(session)} focus={route.query.get("accion")} />
           <section className="panel-white">
             <div className="mb-2 flex items-center justify-between">
               <h2 className="text-[17px] font-semibold">Transcripción</h2>
@@ -128,7 +131,7 @@ export default function Sesion() {
             {session.status === "done" && !segments.length ? (
               <p className="help px-2 py-6 text-center">Sin voz detectada: la grabación solo contiene silencio o ruido, así que no hay texto que mostrar.</p>
             ) : (
-              <Transcript segments={segments} currentTime={session.status === "done" ? time : null} onSeek={session.status === "done" ? (t) => setSeek({ t }) : undefined} follow={active} />
+              <Transcript segments={segments} currentTime={session.status === "done" ? time : null} onSeek={session.status === "done" ? goTo : undefined} follow={active} />
             )}
           </section>
         </div>

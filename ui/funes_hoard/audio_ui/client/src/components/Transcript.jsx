@@ -14,7 +14,11 @@ export default function Transcript({ segments, currentTime = null, onSeek, follo
   useEffect(() => {
     if (activeId == null || !box.current) return;
     const el = box.current.querySelector(`[data-id="${activeId}"]`);
-    if (el) el.scrollIntoView({ block: "nearest" });
+    // Only the transcript's own box scrolls: the page stays where the reader is.
+    if (el) {
+      const top = el.offsetTop - box.current.offsetTop;
+      if (top < box.current.scrollTop || top + el.offsetHeight > box.current.scrollTop + box.current.clientHeight) box.current.scrollTop = Math.max(0, top - 40);
+    }
   }, [activeId]);
 
   if (!segments.length) return <p className="help px-2 py-6 text-center">Todavía no hay texto.</p>;

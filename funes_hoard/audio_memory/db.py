@@ -127,6 +127,30 @@ MIGRATIONS: list[str] = [
       created_at REAL NOT NULL
     );
     """,
+    # 9: every version of the minutes (what each correction changed), where each version was filed, whether an item was
+    # done or cancelled, and what was last sent to each app, so a date that returns to an earlier value is a new request.
+    """
+    CREATE TABLE minutes_revisions (
+      session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+      revision INTEGER NOT NULL,
+      reason TEXT NOT NULL,
+      content TEXT NOT NULL,
+      created_at REAL NOT NULL,
+      PRIMARY KEY (session_id, revision)
+    );
+    CREATE TABLE minutes_archive (
+      session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+      revision INTEGER NOT NULL,
+      dossier_uri TEXT NOT NULL,
+      document_uri TEXT NOT NULL,
+      document_revision TEXT NOT NULL DEFAULT '',
+      created_at REAL NOT NULL,
+      PRIMARY KEY (session_id, revision)
+    );
+    ALTER TABLE minutes_follow_up ADD COLUMN outcome TEXT NOT NULL DEFAULT 'done';
+    ALTER TABLE minutes_commitment_links ADD COLUMN sent TEXT NOT NULL DEFAULT '';
+    ALTER TABLE sessions ADD COLUMN source_ref TEXT NOT NULL DEFAULT '';
+    """,
 ]
 
 

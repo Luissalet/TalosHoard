@@ -37,6 +37,7 @@ from .due_dates import resolve_due
 from .export import hms
 from .settings import SettingsStore
 from .store import SessionStore
+from . import minutes_revisions
 from .timeparse import iso_local
 
 log = logging.getLogger("scribe.minutes")
@@ -445,12 +446,12 @@ def ready_event(session: dict, minutes: dict) -> dict:
 
 def family_view(session_id: str, minutes: dict) -> dict:
     """The minutes in the shape other apps ask for (`minutes_get`): {title, date, attendees, action_items: [{text, owner, due...}], summary}."""
-    from .follow_up import item_key
+    from .follow_up import with_ids
 
     items = []
-    for item in minutes.get("action_items") or []:
+    for item in with_ids(minutes.get("action_items")):
         ev = item.get("evidence") or {}
-        item_id = item_key("action", item.get("action"), item.get("owner"))
+        item_id = item["id"]
         items.append({
             "id": item_id, "address": f"hoard://talos/minutes/{quote(str(session_id), safe='')}#action:{item_id}",
             "text": item["action"], "owner": item.get("owner") or "", "counterpart": item.get("counterpart") or "",
@@ -486,8 +487,14 @@ class MinutesStore:
             "stats": json.loads(row["stats"] or "{}"),
         }
 
-    def save(self, minutes: dict) -> None:
+    def save(self, minutes: dict, reason: str = "generated") -> int:
+        """Store the minutes as a new version. An agreement of the last version keeps its id; returns the version number."""
         with self.db.lock:
+            before = self.get(minutes["session_id"])
+            if before is not None:
+                minutes_revisions.remember(self.db, before, "previous")
+            last = minutes_revisions.latest(self.db, minutes["session_id"])
+            minutes["action_items"] = minutes_revisions.reconcile(last["content"]["action_items"] if last else [], minutes["action_items"])
             self.db.conn.execute(
                 "INSERT INTO minutes(session_id, summary, decisions, action_items, open_questions, participants, model, created_at, stats)"
                 " VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(session_id) DO UPDATE SET summary = excluded.summary,"
@@ -497,12 +504,17 @@ class MinutesStore:
                     minutes["session_id"], minutes["summary"], json.dumps(minutes["decisions"], ensure_ascii=False),
                     json.dumps(minutes["action_items"], ensure_ascii=False), json.dumps(minutes["open_questions"], ensure_ascii=False),
                     json.dumps(minutes["participants"], ensure_ascii=False), minutes["model"], minutes["created_at"],
-                    json.dumps(minutes.get("stats", {})),
+                    json.dumps(minutes.get("stats", {}), ensure_ascii=False),
                 ),
             )
+            return minutes_revisions.remember(self.db, minutes, reason)
 
     def delete(self, session_id: str) -> bool:
+        """Drop the current minutes; their versions stay, so minutes written again recognise the same agreements."""
         with self.db.lock:
+            before = self.get(session_id)
+            if before is not None:
+                minutes_revisions.remember(self.db, before, "previous")
             return self.db.conn.execute("DELETE FROM minutes WHERE session_id = ?", (session_id,)).rowcount > 0
 
     def counts(self, session_ids: list[str]) -> dict[str, int]:
@@ -527,6 +539,7 @@ class MinutesService:
         self.link_provider = link_provider
         self.now = now
         self.emit = emit
+        self.on_saved: Callable[[str], Any] | None = None
         self._locks: dict[str, threading.Lock] = {}
         self._guard = threading.Lock()
         self._active: set[str] = set()
@@ -619,12 +632,21 @@ class MinutesService:
                 with self._guard:
                     self._active.discard(session_id)
             self.store.save(result)
+        self.announce(session, result)
+        return {"status": "ready", "cached": False, "minutes": self.get(session_id)}
+
+    def announce(self, session: dict, minutes: dict) -> None:
+        """Final minutes exist (written or imported): tell the family, and whoever keeps sent commitments in step."""
+        if self.on_saved:
+            try:
+                self.on_saved(session["id"])
+            except Exception:  # noqa: BLE001 - the minutes are stored; the person can send them again
+                log.warning("commitments of %s not brought up to date", session["id"], exc_info=True)
         if self.emit:
             try:
-                self.emit("funes.minutes.ready", ready_event(session, result))
+                self.emit("funes.minutes.ready", ready_event(session, minutes))
             except Exception:  # noqa: BLE001 - events are hints
                 log.debug("minutes event not sent", exc_info=True)
-        return {"status": "ready", "cached": False, "minutes": self.get(session_id)}
 
     def schedule(self, session_id: str, regenerate: bool = False, automatic: bool = False) -> bool:
         """Run generation in the background (one at a time); False when it is already queued or running."""
@@ -765,6 +787,8 @@ def render_minutes_md(session: dict, minutes: dict, heading: int = 1, chapters: 
     lines = [f"{h} Acta: {session.get('title') or 'Sesión sin título'}", ""]
     if stamp:
         lines += [f"- Fecha: {stamp}"]
+    if minutes.get("revision"):
+        lines += [f"- Versión: {minutes['revision']}"]
     if minutes.get("participants"):
         lines += ["- Participantes: " + ", ".join(minutes["participants"])]
     if minutes.get("model"):
@@ -784,6 +808,11 @@ def render_minutes_md(session: dict, minutes: dict, heading: int = 1, chapters: 
         due = f" · para {item['due_date']}" if item.get("due_date") else (f" · «{item['due_text']}»" if item.get("due_text") else "")
         ev = item["evidence"]
         lines.append(f"- [ ] **{who}**{to}: {item['action']}{due}  \n  `{hms(ev['start_s'])}` {ev['speaker']}: «{ev['quote']}»")
+    extra = (minutes.get("stats") or {}).get("acta") or minutes.get("acta") or {}
+    if extra.get("rectifications"):
+        lines += ["", f"{sub} Propuestas y rectificaciones", ""] + [f"- {r['text']}" for r in extra["rectifications"]]
     if minutes.get("open_questions"):
         lines += ["", f"{sub} Preguntas abiertas", ""] + [f"- {q}" for q in minutes["open_questions"]]
+    if extra.get("missing"):
+        lines += ["", f"{sub} Tramos que faltan", ""] + [f"- {line}" for line in extra["missing"]]
     return "\n".join(lines).rstrip() + "\n"

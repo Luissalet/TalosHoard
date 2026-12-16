@@ -3593,6 +3593,283 @@
     "module": "audio"
   },
   {
+    "name": "minutes_action_correct",
+    "description": "Correct who, when or what of an action item of the minutes; its deadline and appointment follow / Corrige responsable, fecha o texto de un acuerdo del acta.\nOnly the fields given change. The item keeps its id, so Kafka and People change the same deadline and appointment; without owner or day they are cancelled there. Each correction is a version of the minutes and survives writing them again.\nSinónimos: cambia el responsable del acuerdo, lo hace otra persona, corrige el acta, reasigna el compromiso",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "properties": {
+        "session_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Session Id",
+          "type": "string"
+        },
+        "item_id": {
+          "description": "Id of the action item (scribe_minutes gives it).",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "due": {
+          "anyOf": [
+            {
+              "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Corrected day, YYYY-MM-DD; empty text removes it.",
+          "title": "Due"
+        },
+        "owner": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Who does it: a name, or yo for the user; empty text leaves nobody.",
+          "title": "Owner"
+        },
+        "counterpart": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Who it is for.",
+          "title": "Counterpart"
+        },
+        "action": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Corrected words of the agreement.",
+          "title": "Action"
+        }
+      },
+      "required": [
+        "session_id",
+        "item_id"
+      ],
+      "title": "ActionCorrectArgs",
+      "type": "object"
+    },
+    "module": "audio"
+  },
+  {
+    "name": "minutes_revision_get",
+    "description": "One version of the minutes as Markdown, with its hash, and the list of versions / Versiones del acta.\nReturns {revision, text, sha256, size_bytes, filename}; list_all adds every version with what changed in each agreement and the document it was filed as.\nSinónimos: historial del acta, qué cambió en el acta, versión anterior del acta",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "properties": {
+        "minutes_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Minutes Id",
+          "type": "string"
+        },
+        "revision": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Version number. Default: the current one.",
+          "title": "Revision"
+        },
+        "list_all": {
+          "default": false,
+          "description": "Also list every version with what each one changed and where it was filed.",
+          "title": "List All",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "minutes_id"
+      ],
+      "title": "MinutesRevisionArgs",
+      "type": "object"
+    },
+    "module": "audio"
+  },
+  {
+    "name": "minutes_archive",
+    "description": "File the current version of the minutes in its Kafka dossier / Archiva el acta en su expediente de Kafka.\nThe first time it prepares a dossier for the meeting (or uses the one given). A later version goes to the same dossier, linked to the previous one, with each agreement as a citation that opens its exact place. Filing the same version again returns the document it already has.\nSinónimos: guarda el acta en Kafka, expediente de la reunión, archivar acta",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "properties": {
+        "session_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Session Id",
+          "type": "string"
+        },
+        "dossier": {
+          "default": "",
+          "description": "Existing Kafka dossier (id or hoard://kafka/dossier address). Default: the dossier of this meeting, created the first time.",
+          "maxLength": 200,
+          "title": "Dossier",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id"
+      ],
+      "title": "MinutesArchiveArgs",
+      "type": "object"
+    },
+    "module": "audio"
+  },
+  {
+    "name": "meeting_import",
+    "description": "Import a meeting written by Baird's meeting mode, or a reviewed minutes file / Importa un acta de Baird.\nWithout path it asks Baird for its last finished meeting; path is the meeting folder, its events.jsonl or a Markdown file. Creates a session with the transcript and minutes: agreements, tasks with owner and day, corrections, open doubts, missing intervals and the picture of each moment. The same meeting again, or a corrected copy, is a new version of the same session and its agreements keep their deadline and appointment.\nSinónimos: trae el acta de Baird, importa la reunión, sube el acta corregida, segunda versión del acta",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "properties": {
+        "path": {
+          "default": "",
+          "description": "Absolute path of the meeting folder, its events.jsonl or a minutes file (.md). Empty: the last meeting of Baird's meeting mode.",
+          "maxLength": 1024,
+          "title": "Path",
+          "type": "string"
+        },
+        "session_id": {
+          "default": "",
+          "description": "Write the imported minutes as a new version of this session. Default: the session of the same meeting, or a new one.",
+          "maxLength": 64,
+          "title": "Session Id",
+          "type": "string"
+        },
+        "title": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "title": "MeetingImportArgs",
+      "type": "object"
+    },
+    "module": "audio"
+  },
+  {
+    "name": "minutes_from_segments",
+    "description": "Create or update the session and minutes of a meeting from timed segments sent by another app / Acta a partir de intervalos.\nFor apps that transcribe. Times are milliseconds from the start. The same origin updates the same session; with markdown the minutes are the given ones, otherwise the local model writes them. Reusing the request id returns the saved receipt.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "properties": {
+        "v": {
+          "const": 1,
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "request_id": {
+          "description": "Reused for a retry.",
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Request Id",
+          "type": "string"
+        },
+        "flow_id": {
+          "default": "",
+          "title": "Flow Id",
+          "type": "string"
+        },
+        "origin": {
+          "additionalProperties": true,
+          "description": "The recording or meeting the segments come from {uri, revision}. The same origin updates the same session.",
+          "title": "Origin",
+          "type": "object"
+        },
+        "scope": {
+          "additionalProperties": true,
+          "description": "{sphere personal|work|freelance, project}.",
+          "title": "Scope",
+          "type": "object"
+        },
+        "project": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project"
+        },
+        "payload": {
+          "additionalProperties": true,
+          "description": "{segments: [{key, start_ms, end_ms, text, speaker}], language, media (optional), title, started_at (ISO), markdown (optional, minutes already written)}.",
+          "title": "Payload",
+          "type": "object"
+        }
+      },
+      "required": [
+        "request_id",
+        "origin",
+        "payload"
+      ],
+      "title": "SegmentsArgs",
+      "type": "object"
+    },
+    "module": "audio"
+  },
+  {
     "name": "agenda_apply_change",
     "description": "Receive a date or state corrected in another app for a commitment of the minutes / Recibe una corrección de fecha de un compromiso del acta.\nFor apps that hold a commitment sent by minutes_commitments_send (payload.original is its hoard://talos/minutes address and payload.key its id). Talos stores the new day in the minutes and passes it on to the other app. Reusing the request id returns the saved receipt.",
     "annotations": {

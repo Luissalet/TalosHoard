@@ -18,7 +18,7 @@ export default function Player({ sessionId, duration, seekTo, onTime, chapters }
   useEffect(() => {
     if (seekTo == null || !audio.current) return;
     audio.current.currentTime = seekTo.t;
-    audio.current.play().catch(() => {});
+    if (seekTo.play !== false) audio.current.play().catch(() => {});
   }, [seekTo]);
 
   const onUpdate = () => {

@@ -14,6 +14,7 @@ from .events import EventBus
 from .importer import Importer, ffmpeg_path, pyav_available
 from .bench import BenchJobs
 from .chapters import ChaptersService
+from . import meeting_commitments
 from .minutes import MinutesService
 from .pipeline import Pipeline
 from .requirements import RequirementsService
@@ -71,6 +72,7 @@ class Services:
         self.recorder = Recorder(self.backend, self.settings, self.sessions, self.transcriber, self.worker, self.bus)
         self.recorder.on_stopped = self.pipeline.enqueue_final
         self.minutes = MinutesService(self.db, self.sessions, self.settings, link_provider, emit=emit if emit is not None else family.emit)
+        self.minutes.on_saved = lambda session_id: meeting_commitments.keep_in_step(self, session_id)
         self.chapters = ChaptersService(self.db, self.sessions, self.settings, link_provider)
         self.requirements = RequirementsService(self.db, self.sessions)
         self.bench = BenchJobs(self.worker, lambda: self.transcriber, lambda: self.settings.get().vad_sensitivity, config.data_dir)
