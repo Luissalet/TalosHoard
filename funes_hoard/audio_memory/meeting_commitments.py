@@ -78,7 +78,8 @@ def _request(app: str, session: dict, item: dict, state: str, link: dict | None 
     owner, counterpart = str(item.get("owner") or ""), str(item.get("counterpart") or "")
     mine = _is_me(owner)
     person = counterpart if mine else owner
-    caption = f"{item['action']} ({'yo' if mine else owner}{' → ' + counterpart if counterpart and not _is_me(counterpart) else ''})"
+    who = ("yo" if mine else owner) + (f" → {counterpart}" if counterpart and not _is_me(counterpart) else "")
+    caption = item["action"] + (f" ({who})" if who else "")
     payload = {
         "key": item["id"], "caption": caption[:300], "start": f"{item['due_date']}T09:00:00", "state": state,
         "person": person if not _is_me(person) else "", "direction": "i_owe" if mine else "owed_to_me",
@@ -320,7 +321,8 @@ def archive(svc, session_id: str, dossier: str = "") -> dict:
     previous = archive_of(svc.db, session_id)
     if previous and previous["revision"] == version["revision"] and (not dossier or _dossier_uri(dossier) == previous["dossier"]):
         return {"status": "done", "revision": version["revision"], "dossier": previous["dossier"], "document": previous["document"], "existing": True}
-    target = _dossier_uri(dossier) if dossier else (previous or {}).get("dossier", "")
+    stats = dict(session.get("stats") or {})
+    target = _dossier_uri(dossier) if dossier else (previous or {}).get("dossier", "") or stats.get("kafka_dossier", "")
     if not target:
         prepared = family.call("kafka", "kafka_dossier_prepare", {"question": f"Reunión: {session['title']}"[:300]}, timeout=40)
         made = prepared.get("result") if prepared.get("ok") else None
@@ -328,6 +330,7 @@ def archive(svc, session_id: str, dossier: str = "") -> dict:
         if not found:
             raise RuntimeError(f"Kafka did not prepare the dossier: {prepared.get('error') or (made or {}).get('error') or 'no answer'}")
         target = found
+        svc.sessions.update(session_id, stats={**stats, "kafka_dossier": target})  # an attempt that fails later reuses it
     uri = minutes_uri(session_id)
     origin = {"uri": uri, "revision": str(version["revision"])}
     citations = [{"source": {**origin, "locator": action_locator(item["id"])},

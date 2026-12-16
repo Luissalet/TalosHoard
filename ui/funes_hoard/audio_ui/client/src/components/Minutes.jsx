@@ -55,6 +55,12 @@ const FIELD_LABEL = { due_date: "fecha", owner: "responsable", counterpart: "par
 const REASON_LABEL = { generated: "Escrita por el modelo", imported: "Importada", corrected: "Corregida a mano", previous: "Primera versión", restored: "Recuperada" };
 const day = (iso) => (iso ? iso.split("-").reverse().join("-") : "sin fecha");
 
+/** A readable link to a record of another app; the shared script resolves and opens it where it lives. */
+function Record({ uri, children, className }) {
+  const [address, locator] = uri.split("#");
+  return <a href={address} className={className} data-hoard-uri={address} data-hoard-locator={locator || undefined}>{children}</a>;
+}
+
 /** The pictures of a moment, kept from the meeting's shared screen. */
 function Pictures({ sessionId, frames }) {
   if (!frames || !frames.length) return null;
@@ -100,7 +106,6 @@ function Agreement({ sessionId, item, onDone, notify }) {
   };
   const delivered = item.delivered || {};
   const sentAnywhere = Object.keys(delivered).length > 0;
-  const uris = Object.values(delivered).map((info) => info.uri).filter(Boolean);
   return (
     <form className="mt-2 grid gap-2 text-[13px]" onSubmit={save} data-commitment-sync={item.id}>
       <div className="flex flex-wrap items-end gap-2">
@@ -125,10 +130,13 @@ function Agreement({ sessionId, item, onDone, notify }) {
           {Object.keys(APP_LABEL).map((app) => {
             const info = delivered[app];
             if (!info) return <span key={app} className="chip">{APP_LABEL[app]}: sin enviar</span>;
-            return <span key={app} className={`chip ${info.state === "done" ? "chip-ok" : "chip-warn"}`} title={info.detail || info.uri}
-              data-delivered={app}>{APP_LABEL[app]}: {info.state === "done" ? `al día (${day(info.due)})` : info.state === "withdrawn" ? "cancelado" : "pendiente"}</span>;
+            const text = `${APP_LABEL[app]}: ${info.state === "done" ? `al día (${day(info.due)})` : info.state === "withdrawn" ? "cancelado" : "pendiente"}`;
+            return (
+              <span key={app} className={`chip ${info.state === "done" ? "chip-ok" : "chip-warn"}`} data-delivered={app}>
+                {info.uri ? <Record uri={info.uri}>{text} ↗</Record> : text}
+              </span>
+            );
           })}
-          {uris.length > 0 && <span className="[overflow-wrap:anywhere]" data-delivered-links="">{uris.join("  ")}</span>}
         </div>
       )}
     </form>
@@ -172,7 +180,7 @@ function Versions({ sessionId, minutes, onDone, notify }) {
           <button type="button" className="btn btn-sm" disabled={filing || current} onClick={file} data-archive-minutes="">
             {filing ? "Archivando…" : current ? "Versión actual archivada en Kafka" : filed ? "Archivar la nueva versión en Kafka" : "Archivar en un expediente de Kafka"}
           </button>
-          {filed && <span className="text-[13px] [overflow-wrap:anywhere]">{filed.dossier}</span>}
+          {filed && <Record uri={filed.dossier} className="btn-link text-[13px]">Abrir el expediente ↗</Record>}
         </div>
         <ol className="grid gap-2">
           {revisions.map((row) => (
@@ -180,7 +188,7 @@ function Versions({ sessionId, minutes, onDone, notify }) {
               <div className="flex flex-wrap items-center gap-2">
                 <strong>Versión {row.revision}</strong><span className="help">{REASON_LABEL[row.reason] || row.reason} · {fmtDateTime(row.created_at)}</span>
                 <button type="button" className="btn btn-sm" onClick={() => show(row.revision)}>{text && text.revision === row.revision ? "Ocultar" : "Ver"}</button>
-                {row.archived && <span className="[overflow-wrap:anywhere]">{row.archived.document}</span>}
+                {row.archived && <Record uri={row.archived.document} className="btn-link">Documento en Kafka ↗</Record>}
               </div>
               {row.changes.length > 0 && <ul className="mt-1 list-disc pl-5">{row.changes.map((change, i) => <li key={i}>{describe(change)}</li>)}</ul>}
               {text && text.revision === row.revision && <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap rounded border p-2 text-[12px]" style={{ borderColor: "var(--line)" }}>{text.body}</pre>}
