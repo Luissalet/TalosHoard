@@ -4,6 +4,23 @@
   "tools": [
     {
       "schema": {
+        "name": "echo_link_health",
+        "description": "Check the HTTP tool connection. Comprobar la conexión HTTP de herramientas.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "health_route": "clipboard"
+    },
+    {
+      "schema": {
         "name": "clip_recent",
         "description": "Recently copied clips, newest first, optionally since '1h'/'hoy'. Keywords: qué copié, portapapeles.\nThe user's most recently copied clips (newest first): kind, preview, source app, when, how many times copied, pinned, label. A sensitive clip comes back with preview `[oculto]`, never the real content.\nSinónimos: portapapeles, últimas copias, qué he copiado, historial del portapapeles, lo último que copié.",
         "annotations": {

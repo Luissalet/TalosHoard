@@ -4,6 +4,23 @@
   "tools": [
     {
       "schema": {
+        "name": "diskhoard_link_health",
+        "description": "Check the HTTP tool connection. Comprobar la conexión HTTP de herramientas.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "health_route": "disk"
+    },
+    {
+      "schema": {
         "name": "disk_drives",
         "description": "Drives with used and free space. Keywords: discos, unidades, espacio libre, cuánto queda, disk space.\nReturns every mounted drive (path, label, type, total, free) plus shortcuts such as Downloads or AppData. Use it first to decide where to scan.",
         "inputSchema": {

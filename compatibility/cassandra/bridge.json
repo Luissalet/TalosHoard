@@ -4,6 +4,23 @@
   "tools": [
     {
       "schema": {
+        "name": "cassandra_link_health",
+        "description": "Check the HTTP tool connection. Comprobar la conexión HTTP de herramientas.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "health_route": "services"
+    },
+    {
+      "schema": {
         "name": "svc_status",
         "description": "Is it up? Live status of every local AI service and app / ¿Está caído? Estado actual de servicios\nOne service or all: state (up, degraded, foreign, down, never_seen), since when, latency, pid, uptime, open incident, restart policy. Includes machine boot time and GPUs now.\nSinónimos: estado, caído, funciona, arriba, abajo, servicio, puerto, Faustus, Ollama, llama-server, ComfyUI, hub, app.",
         "annotations": {

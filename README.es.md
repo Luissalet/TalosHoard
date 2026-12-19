@@ -1,5 +1,7 @@
 # Talos's Hoard
 
+La sonda de solo lectura `talos_link_health` comprueba la conexión HTTP autenticada del agente sin argumentos ni activar capturadores.
+
 La memoria y la salud de tu ordenador en un único proceso local: historial de pantalla, portapapeles, actividad, audio y reuniones, vigilancia de servicios y espacio en disco.
 
 ## Qué es

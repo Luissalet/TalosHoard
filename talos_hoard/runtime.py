@@ -97,6 +97,13 @@ class Module:
                 self.requests.pop(task, None)
 
 
+def link_health_definition(product):
+    return {"name": product + "_link_health",
+            "description": "Check the HTTP tool connection. Comprobar la conexión HTTP de herramientas.",
+            "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+            "annotations": {"readOnlyHint": True, "idempotentHint": True, "openWorldHint": False}}
+
+
 def create_runtime(*, name, product, root, data_dir, specs, factory, port):
     root, data_dir = Path(root), Path(data_dir)
     data_dir.mkdir(parents=True, exist_ok=True)
@@ -218,6 +225,11 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
         verdict = check_request(request.method, headers, port, (), strict_ports=True, faustus_origins=dock)
         if verdict:
             return JSONResponse({"error": verdict[1]}, status_code=verdict[0])
+        if product == "talos":
+            from .compat_health import compatibility_health
+            response = await compatibility_health(request, modules, catalog, name=name, product=product)
+            if response is not None:
+                return response
         if request.url.path in ("/api/copilot/info", "/api/copilot/proxy"):
             # The canonical launcher uses root URLs; keep each native page's
             # original assistant identity and persisted conversation space.
@@ -284,7 +296,9 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
         persist()
         return await module_list()
 
+    link_health = link_health_definition(product)
     controls = [
+        link_health,
         {"name": product + "_modules", "description": "List modules, their enabled state and data locations. Does not start engines.",
          "inputSchema": {"type": "object", "properties": {}}},
         {"name": product + "_set_module", "description": "Explicitly enable or disable one module. All modules default OFF. Enable only when the user requests this function.",
@@ -304,6 +318,10 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
 
     async def dispatch(payload):
         tool, args = payload.get("name"), payload.get("arguments") or {}
+        if tool == link_health["name"]:
+            if payload.get("arguments") not in (None, {}):
+                raise HTTPException(400, "Link health takes no arguments.")
+            return {"ok": True, "app": product, "status": "ready"}
         if tool == product + "_modules":
             return await module_list()
         if tool == product + "_set_module":

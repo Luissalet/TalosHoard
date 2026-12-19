@@ -38,15 +38,19 @@ async def list_tools():
 async def call_tool(name,arguments):
     item=next((t for t in CONFIG['tools'] if t['schema']['name']==name),None)
     if item is None:raise ValueError('Unknown native tool: '+name)
-    data_dir=Path(os.environ.get(CONFIG['owner'].upper()+'_DATA_DIR') or ROOT/'data')
-    settings_file=data_dir/('fusion-modules.json' if CONFIG['owner']=='borges' else 'modules.json')
-    settings=json.loads(settings_file.read_text(encoding='utf-8')) if settings_file.exists() else {}
-    native_dir=settings.get('data_paths',{}).get(item['module'])
-    token_file=Path(native_dir)/'mcp-token' if native_dir else ROOT/item['token_file']
-    token=token_file.read_text(encoding='utf-8').strip()
+    route=item.get('health_route')
+    headers={}
+    if route is None:
+        route=item['module']
+        data_dir=Path(os.environ.get(CONFIG['owner'].upper()+'_DATA_DIR') or ROOT/'data')
+        settings_file=data_dir/('fusion-modules.json' if CONFIG['owner']=='borges' else 'modules.json')
+        settings=json.loads(settings_file.read_text(encoding='utf-8')) if settings_file.exists() else {}
+        native_dir=settings.get('data_paths',{}).get(route)
+        token_file=Path(native_dir)/'mcp-token' if native_dir else ROOT/item['token_file']
+        token=token_file.read_text(encoding='utf-8').strip()
+        headers['Authorization']='Bearer '+token
     base=os.environ.get('HOARD_COMPAT_URL') or CONFIG['owner_url']
     timeout=native_timeout(name,arguments or {},item['schema'])
-    headers={'Authorization':'Bearer '+token}
     # Preserve the native Hoard Link caller/session contract, including its sanitization.
     for variable,header,limit in [('HOARD_AGENT_ID','X-Agent-Id',80),('HOARD_AGENT_SESSION','X-Agent-Session',120)]:
         value=''.join(c for c in str(os.environ.get(variable) or '') if ' '<=c<='~').strip()[:limit]
@@ -74,7 +78,7 @@ async def call_tool(name,arguments):
     if headers.get('X-Agent-Session'):payload['session']=headers['X-Agent-Session']
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(timeout,connect=10),trust_env=False) as client:
-            response=await client.post(base.rstrip('/')+'/'+item['module']+'/api/agent/call',json=payload,headers=headers)
+            response=await client.post(base.rstrip('/')+'/'+route+'/api/agent/call',json=payload,headers=headers)
         body=response.json()
         error=response.is_error or (isinstance(body,dict) and bool(body.get('error')))
         return CallToolResult(content=[TextContent(type='text',text=json.dumps(body,ensure_ascii=False))],structuredContent=body if isinstance(body,dict) else None,isError=error)

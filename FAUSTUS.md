@@ -92,3 +92,9 @@ El servidor fusionado se puede enmarcar dentro del App Dock de Faustus: una nave
 - `knowledge.client.open_links().install_fastapi(app)` (paquete privado, habla como `talos`): `/api/family/open`, `/describe`, `/api/family/uri-links.js`. Enlazado en el acta y las notas de una sesión (no privada) y en `#procedure` de la página de análisis.
 - Relacionado: `private`, `not_final` y `not_published` se rechazan con `fam_related.Declined` (HTTP 200, `declined`); el elemento usa `item-title` y `private-label`, sin remontar.
 - Sesiones: columnas `sphere` (`personal` por defecto) y `project` (`''`), migración 6; `PATCH /audio/api/sessions/<id> {sphere, project}`; `sync_minutes`, `related_scope` y `minutes_state` (campo `scope`) las leen. El importador de Mopple (`mopple_hoard/migrate/talos.py`, `_minutes`) archiva también cada acta con la esfera y el proyecto de su sesión, así que `minutes_state` ya no avisa (se quitó `reason: importer_files_personal`, y también la rama que lo pintaba en `Minutes.jsx`; la interfaz de Audio está recompilada sin ella).
+
+## Salud de las identidades absorbidas
+
+El catálogo HTTP de cada identidad ofrece una sonda sin argumentos: `cassandra_link_health`, `argus_link_health`, `echo_link_health`, `funes_link_health` y `diskhoard_link_health`. Devuelven la identidad y si sus módulos están activos mediante el proxy HTTP del Hub o el puente MCP de compatibilidad. Son lecturas de la pasarela local y funcionan con los módulos apagados. Las herramientas nativas conservan sus requisitos de token. Si el servidor está parado, el comprobador del Hub informa «parado» sin enviar peticiones.
+
+The same probes report the compatibility identity and which modules are enabled. They neither dispatch native tools nor inspect their data.

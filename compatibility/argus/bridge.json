@@ -4,6 +4,23 @@
   "tools": [
     {
       "schema": {
+        "name": "argus_link_health",
+        "description": "Check the HTTP tool connection. Comprobar la conexión HTTP de herramientas.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "health_route": "screen"
+    },
+    {
+      "schema": {
         "name": "screen_status",
         "description": "Is Argus recording? State, OCR queue, last capture, disk and retention. Keywords: estado, grabando, pausado.\nWhether Argus is recording (watching, paused, private or disabled), OCR queue depth, last capture, disk usage and retention.\nSinónimos: estado, pantalla, está grabando, pausa, modo privado, espacio en disco.",
         "annotations": {

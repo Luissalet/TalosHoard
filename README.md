@@ -1,5 +1,7 @@
 # Talos's Hoard
 
+The read-only `talos_link_health` tool checks the authenticated HTTP agent connection without arguments or starting collectors.
+
 Your computer's memory and health in one local process: screen history, clipboard, activity, audio and meetings, service monitoring and disk space.
 
 ## What it is

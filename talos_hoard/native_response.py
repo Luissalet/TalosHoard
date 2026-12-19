@@ -7,15 +7,27 @@ from starlette.responses import JSONResponse, Response
 
 
 class NativeResponse(Response):
-    def __init__(self, module, path, *, name, product, on_quit, when_disabled=None):
+    def __init__(self, module, path, *, name, product, on_quit, when_disabled=None, extra_tool=None):
         super().__init__()
         self.module, self.path = module, path
         self.name, self.product, self.on_quit = name, product, on_quit
         self.when_disabled = when_disabled
+        self.extra_tool = extra_tool
 
     def decorate(self, body, headers):
         key, path, product, name = self.module.spec["id"], self.path, self.product, self.name
         ctype = headers.get("content-type", "")
+        if self.extra_tool is not None and "application/json" in ctype:
+            try:
+                catalogue = json.loads(body)
+            except ValueError:
+                return body
+            tools = catalogue.get("tools") if isinstance(catalogue, dict) else None
+            if not isinstance(tools, list):
+                return body
+            if not any(isinstance(tool, dict) and tool.get("name") == self.extra_tool["name"] for tool in tools):
+                tools.append(self.extra_tool)
+            return json.dumps(catalogue, ensure_ascii=False).encode()
         if "text/html" in ctype:
             body = re.sub(rb'<title>.*?</title>', lambda m: ("<title>" + name + " · " + self.module.spec["name"] + "</title>").encode(), body, count=1)
             body = re.sub(rb'data-hoard-app="[^"]*"', f'data-hoard-app="{product}"'.encode(), body)
@@ -66,6 +78,8 @@ class NativeResponse(Response):
                 hdr = {k.decode().lower(): v.decode() for k, v in message.get("headers", [])}
                 ctype = hdr.get("content-type", "")
                 buffered = "text/html" in ctype or self.path in ("manifest.webmanifest", "sw.js") or (module.spec["id"] == "disk" and "javascript" in ctype)
+                if self.extra_tool is not None and message["status"] == 200 and "application/json" in ctype:
+                    buffered = True
                 if "text/event-stream" in ctype:
                     module.requests[task] = True
                 if hdr.get("location", "").startswith("/"):

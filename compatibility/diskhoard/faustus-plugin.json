@@ -57,6 +57,7 @@
     }
   },
   "x-family": {
+    "link_check": {"health_tool": "diskhoard_link_health"},
     "copilot": {
       "provider": "faustus",
       "contract": "1.0",
