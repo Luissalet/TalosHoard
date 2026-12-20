@@ -94,7 +94,8 @@ def test_compatibility_health_never_reaches_native_dispatch(host, tmp_path, iden
             native_catalog = read_json(ROOT / "talos_hoard" / "catalog.json")
             expected = {t["name"] for t in native_catalog if t["module"] in keys} | {name}
             assert {t["name"] for t in body["tools"]} == expected
-            assert set(declared) <= expected
+            assert set(declared) == expected
+            assert len(declared) == len(expected)
 
     assert client.post(base + "/call", json={"tool": name, "arguments": {}}).status_code == 200
     assert client.post(base + "/call/", json={"name": name, "arguments": {"x": 1}}).status_code == 400
