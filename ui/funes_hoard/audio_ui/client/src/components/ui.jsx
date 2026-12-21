@@ -1,5 +1,6 @@
 import React, { useEffect } from "react";
-import { fmtClock } from "../format.js";
+import { fmtClock, STATUS_LABEL } from "../format.js";
+import { T } from "../say.js";
 
 export function Toast({ message, onClose }) {
   useEffect(() => {
@@ -10,7 +11,7 @@ export function Toast({ message, onClose }) {
   if (!message) return null;
   return (
     <div className="toast" role="status">
-      {message} <button type="button" className="ml-3 underline" onClick={onClose}>Cerrar</button>
+      {message} <button type="button" className="ml-3 underline" onClick={onClose}>{T("Cerrar", "Close")}</button>
     </div>
   );
 }
@@ -22,21 +23,14 @@ export function Banner({ status, onStop }) {
     return (
       <div className="banner banner-recording" role="status" aria-live="polite">
         <span className="dot" aria-hidden="true" />
-        <span className="min-w-0 flex-1 truncate">
-          Grabando… <span className="num">{fmtClock(rec.elapsed_s)}</span> <span className="font-normal opacity-80">· {rec.title} · {rec.tracks.map((t) => (t === "mic" ? "micrófono" : "sistema")).join(" + ")}</span>
-        </span>
-        <a href={`#/sesiones/${rec.session_id}`} className="btn btn-sm">Ver</a>
-        <button type="button" className="btn btn-sm btn-primary" onClick={onStop}>Parar</button>
+        <span className="num">{fmtClock(rec.elapsed_s)}</span>
+        <span className="h-crece h-corta">{rec.title}</span>
+        <a href={`#/sesiones/${rec.session_id}`} className="h-btn h-btn-0 h-btn-s">{T("Ver", "See")}</a>
+        <button type="button" className="h-btn h-btn-s" onClick={onStop}>{T("Parar", "Stop")}</button>
       </div>
     );
   }
-  if (status.queue_depth > 0) {
-    return (
-      <div className="banner banner-processing" role="status" aria-live="polite">
-        <span className="min-w-0 flex-1">Transcribiendo… <span className="font-normal opacity-80">{status.worker_busy || `${status.queue_depth} en cola`}</span></span>
-      </div>
-    );
-  }
+  if (status.queue_depth > 0) return <div className="banner" role="status" aria-live="polite"><span className="h-carga">{T("Transcribiendo", "Transcribing")} {status.worker_busy || ""}</span>{status.queue_depth > 1 && <span className="h-sub">{T(`${status.queue_depth} en cola`, `${status.queue_depth} queued`)}</span>}</div>;
   return null;
 }
 
@@ -64,9 +58,8 @@ export function PageHeader({ title, children }) {
 }
 
 export function StatusChip({ status }) {
-  const cls = { recording: "chip-rec", processing: "chip-warn", done: "chip-ok", failed: "chip-danger" }[status] || "";
-  const label = { recording: "Grabando", processing: "Transcribiendo", done: "Lista", failed: "Error" }[status] || status;
-  return <span className={`chip ${cls}`}>{label}</span>;
+  const cls = { recording: "h-ins-x", processing: "h-ins-on", failed: "h-ins-x" }[status] || "";
+  return <span className={`h-ins ${cls}`}>{STATUS_LABEL[status] || status}</span>;
 }
 
 export function Confirm({ open, title, children, confirmLabel = "Borrar", onConfirm, onCancel }) {
@@ -82,7 +75,7 @@ export function Confirm({ open, title, children, confirmLabel = "Borrar", onConf
       <h2 id="confirm-title" className="text-[18px] font-semibold">{title}</h2>
       <p className="help mt-2">{children}</p>
       <div className="mt-5 flex justify-end gap-2">
-        <button type="button" className="btn" onClick={onCancel}>Cancelar</button>
+        <button type="button" className="btn" onClick={onCancel}>{T("Cancelar", "Cancel")}</button>
         <button type="button" className="btn btn-danger" onClick={onConfirm}>{confirmLabel}</button>
       </div>
     </dialog>

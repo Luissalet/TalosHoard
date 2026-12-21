@@ -1,4 +1,5 @@
 import React, { useEffect } from "react";
+import { en } from "../say.js";
 
 // «Relacionado en la familia»: the family's shared <hoard-related> element. Talos serves it at /api/family/related.js
 // (outside /audio) and answers /api/family/related itself; its server decides the scope from the minutes' uri, so the
@@ -38,7 +39,7 @@ export default function MinutesRelated({ session, minutes, generating }) {
         item-title={session.title || "Acta"}
         private-label={PRIVATE_LABEL}
         text-from={`#${RELATED_TEXT_ID}`}
-        lang="es"
+        lang={en ? "en" : "es"}
         limit="6"
         data-private={isPrivate ? "" : undefined}
       />

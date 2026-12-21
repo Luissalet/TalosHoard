@@ -43,6 +43,16 @@ export const api = {
     if (!response.ok) throw new Error(`Error ${response.status}`);
     return response.text();
   },
+  editMinutes: (id, patch) => request("PATCH", `/audio/api/sessions/${id}/minutes`, { body: patch }),
+  correctLines: (id, changes) => request("PATCH", `/audio/api/sessions/${id}/segments`, { body: { changes } }),
+  restoreLine: (id, line) => request("POST", `/audio/api/sessions/${id}/segments/restore`, { body: line }),
+  renameVoice: (id, speaker, name) => request("POST", `/audio/api/sessions/${id}/speakers`, { body: { speaker, name } }),
+  followUps: (project) => request("GET", "/audio/api/sessions/follow-ups/items", { params: { state: "open", project } }),
+  resolve: (id, itemId, resolved) => request("PUT", `/audio/api/sessions/follow-ups/${id}/${encodeURIComponent(itemId)}`, { body: { resolved } }),
+  importTranscript: (body) => request("POST", "/audio/api/import/transcript", { body }),
+  // Talos's own routes (outside /audio): what was on the computer while the meeting was recorded.
+  moments: (id) => request("GET", `/api/meetings/${encodeURIComponent(id)}/moments`),
+  screenUrl: (id, frame, small) => `/api/meetings/${encodeURIComponent(id)}/screen/${frame}${small ? "?small=1" : ""}`,
   frameUrl: (id, frame) => `/audio/api/sessions/${id}/frames/${encodeURIComponent(frame)}`,
   importMeeting: (body) => request("POST", "/audio/api/import/meeting", { body }),
   importMeetingFiles: (files) => {

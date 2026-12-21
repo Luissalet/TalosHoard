@@ -3,8 +3,8 @@ import { api } from "../api.js";
 import { useEditorSnapshot, useTurnRefresh } from "../copilot.js";
 import { changedFields } from "../copilot-context.js";
 import { useApp } from "../App.jsx";
-import { Empty, PageHeader } from "../components/ui.jsx";
-import { fmtClock, fmtDateTime, KIND_LABEL, SPEAKER_LABEL } from "../format.js";
+import { fmtClock, fmtDateTime, KIND_LABEL, speakerName } from "../format.js";
+import { T } from "../say.js";
 
 export default function Buscar() {
   const { route } = useApp();
@@ -49,51 +49,47 @@ export default function Buscar() {
     window.location.hash = `#/buscar${params.size ? `?${params}` : ""}`;
   };
 
+  const many = currentResult && T(`${currentResult.total} ${currentResult.total === 1 ? "coincidencia" : "coincidencias"} en ${currentResult.sessions.length} ${currentResult.sessions.length === 1 ? "sesión" : "sesiones"}`,
+    `${currentResult.total} ${currentResult.total === 1 ? "match" : "matches"} in ${currentResult.sessions.length} ${currentResult.sessions.length === 1 ? "session" : "sessions"}`);
   return (
-    <div>
-      <PageHeader title="Buscar" description={sessionId ? "Busca en la transcripción de la sesión indicada. Cada resultado lleva a su momento exacto." : "Busca una palabra en todas las transcripciones. Cada resultado lleva al momento exacto de la sesión."} />
-      {sessionId && <div className="mb-4 flex flex-col items-start gap-3 sm:flex-row sm:items-center" aria-label="Ámbito de búsqueda">
-        <div className="w-full min-w-0 flex-1">
-          <p className="font-semibold break-words">Sólo esta sesión{sessionTitle ? `: ${sessionTitle}` : ""}</p>
-          <p className="help break-all">ID: {sessionId}</p>
-        </div>
-        <button type="button" className="btn" onClick={clearScope}>Buscar en todas las sesiones</button>
-      </div>}
-      <div className="mb-4 grid gap-2 md:grid-cols-[minmax(0,1fr)_150px_140px_140px]">
-        <input className="field" autoFocus placeholder="salario, presupuesto, entrega…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Palabras" />
-        <select className="field" value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Tipo">
-          <option value="">Todos los tipos</option>
+    <div className="a-lista">
+      <header className="h-herr">
+        <input type="search" className="h-campo a-busca" autoFocus placeholder={T("Palabras de una reunión", "Words from a meeting")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={T("Palabras", "Words")} />
+        <select className="h-sel" value={kind} onChange={(e) => setKind(e.target.value)} aria-label={T("Tipo", "Kind")}>
+          <option value="">{T("Todos los tipos", "All kinds")}</option>
           {Object.entries(KIND_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
-        <input className="field" type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="Desde" />
-        <input className="field" type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="Hasta" />
-      </div>
-      {currentError && <div className="mb-3 flex flex-wrap items-center gap-3" role="alert"><p className="help">{currentError}</p><button type="button" className="btn" onClick={() => setTick((n) => n + 1)}>Reintentar búsqueda</button></div>}
-      {!currentResult ? (
-        <p className="help" role="status">{loading ? "Buscando…" : currentError ? "Los filtros se conservan para reintentar." : "Escribe al menos dos letras."}</p>
-      ) : currentResult.sessions.length === 0 ? (
-        <Empty title="Sin resultados">Prueba con otra palabra: la búsqueda ignora acentos y completa la última palabra.</Empty>
-      ) : (
-        <div className="grid gap-4">
-          <p className="help" role="status">{currentResult.total} {currentResult.total === 1 ? "coincidencia mostrada" : "coincidencias mostradas"} en {currentResult.sessions.length} {currentResult.sessions.length === 1 ? "sesión" : "sesiones"}{sessionId ? " · Sólo esta sesión" : ""}</p>
-          {currentResult.sessions.map(({ session, hits }) => (
-            <section key={session.id} className="panel-white">
-              <div className="mb-2 flex flex-wrap items-center gap-2">
-                <a href={`#/sesiones/${session.id}`} className="min-w-0 flex-1 truncate text-[15px] font-semibold" style={{ color: "var(--accent)" }}>{session.title}</a>
-                <span className="chip">{KIND_LABEL[session.kind]}</span>
-                <span className="help">{fmtDateTime(session.started_at)}</span>
-              </div>
-              {hits.map((h) => (
-                <a key={h.segment_id} href={`#/sesiones/${session.id}?t=${h.start_s}`} className={`seg seg-${h.speaker}`}>
-                  <span className="t num">{fmtClock(h.start_s)}</span>
-                  <span className="who">{SPEAKER_LABEL[h.speaker] || h.speaker}</span>
-                  <span className="text min-w-0 break-words" dangerouslySetInnerHTML={{ __html: escapeButMark(h.snippet) }} />
-                </a>
-              ))}
-            </section>
-          ))}
+        <label className="a-dia">{T("Desde", "From")}<input className="h-campo" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+        <label className="a-dia">{T("Hasta", "To")}<input className="h-campo" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+        <span className="h-crece" />
+        <span className="h-sub num" role="status">{loading ? <span className="h-carga">{T("Buscando", "Searching")}</span> : many || ""}</span>
+      </header>
+      {sessionId && (
+        <div className="h-aviso" aria-label={T("Ámbito de búsqueda", "Search scope")}>
+          <span className="h-crece h-corta" title={sessionId}>{T("Solo en", "Only in")} {sessionTitle || sessionId}</span>
+          <button type="button" className="h-btn h-btn-s" onClick={clearScope}>{T("Buscar en todas las sesiones", "Search in every session")}</button>
         </div>
       )}
+      <div className="h-rueda">
+        {currentError && <div className="h-aviso" role="alert"><span className="h-crece">{currentError}</span><button type="button" className="h-btn h-btn-s" onClick={() => setTick((n) => n + 1)}>{T("Reintentar", "Try again")}</button></div>}
+        {currentResult && !currentResult.sessions.length && <div className="h-vacio"><b>{T("Nada con esas palabras", "Nothing with those words")}</b></div>}
+        {(currentResult ? currentResult.sessions : []).map(({ session, hits }) => (
+          <section key={session.id}>
+            <div className="a-grupo" data-hoard-thing={`hoard://talos/recording/${session.id}`} data-hoard-type="audio" data-hoard-title={session.title}>
+              <a href={`#/sesiones/${session.id}`} className="h-corta">{session.title}</a>
+              <span className="h-sub num">{fmtDateTime(session.started_at)}</span>
+              {session.kind !== "meeting" && <span className="h-ins">{KIND_LABEL[session.kind]}</span>}
+            </div>
+            {hits.map((h) => (
+              <a key={h.segment_id} href={`#/sesiones/${session.id}?t=${h.start_s}`} className="a-hallado">
+                <span className="num">{fmtClock(h.start_s)}</span>
+                <span className="h-corta">{speakerName(h.speaker)}</span>
+                <span dangerouslySetInnerHTML={{ __html: escapeButMark(h.snippet) }} />
+              </a>
+            ))}
+          </section>
+        ))}
+      </div>
     </div>
   );
 }

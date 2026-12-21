@@ -15,9 +15,9 @@ from ..audio.wav import peaks as compute_peaks, read_wav
 from .. import meeting_commitments, meeting_import, minutes_revisions
 from ..commitment_transfer import transfer_commitments
 from ..export import FORMATS, MIME, render
-from ..follow_up import follow_up
+from ..follow_up import item_key, follow_up
 from ..importer import MAX_UPLOAD_BYTES
-from ..minutes import render_minutes_md
+from ..minutes import render_minutes_md, text_ids
 from ..live import live_events
 from ..meeting_changes import edit_minutes
 from typing import Literal
@@ -125,10 +125,13 @@ def _with_commitments(svc, session_id: str, view: dict) -> dict:
     minutes = view.get("minutes")
     if minutes:
         delivered = meeting_commitments.links(svc.db, session_id)
-        items = meeting_commitments.with_ids(minutes.get("action_items") or [])
+        done = meeting_commitments._resolved(svc.db, session_id)
+        items = [{**i, "outcome": done.get(i["id"])} for i in meeting_commitments.with_ids(minutes.get("action_items") or [])]
         gone = [{"id": i["id"], "text": i["action"], "apps": i["apps"]} for i in meeting_commitments.withdrawn(svc.db, session_id, minutes)]
         revisions = minutes_revisions.listing(svc.db, session_id)
         view = {**view, "minutes": {**minutes, "action_items": [{**i, "delivered": delivered.get(i["id"], {})} for i in items], "withdrawn": gone,
+                                    "decision_ids": text_ids(minutes, "decisions"), "question_ids": text_ids(minutes, "open_questions"),
+                                    "question_follow": [{"id": key, "outcome": done.get(key)} for key in (item_key("question", q, None) for q in minutes["open_questions"])],
                                     "revision": revisions[0]["revision"] if revisions else 1, "revisions": revisions,
                                     "archive": meeting_commitments.archive_of(svc.db, session_id)}}
     return view
