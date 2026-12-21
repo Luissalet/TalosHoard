@@ -175,8 +175,10 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
     knowledge = None
     if product == "talos":
         from .knowledge import TOOLS as KNOWLEDGE_TOOLS, TOOL_NAMES as KNOWLEDGE_NAMES
+        from . import moments
         from .knowledge import DECLINED_CODES, KnowledgeError, KnowledgePublisher, default_id, export_dir_for, make_scope, utc_iso
 
+        MOMENTS_TOOL = moments.TOOL
         audio_dir = modules["audio"].data_dir
         knowledge = KnowledgePublisher(data_dir, export_dir_for(data_dir, audio_dir), audio_dir=audio_dir,
                                        mode=(saved.get("knowledge") or {}).get("publish", "off"),
@@ -325,7 +327,7 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
 
     @app.get("/api/agent/tools")
     async def tools():
-        extra = KNOWLEDGE_TOOLS if knowledge is not None else []
+        extra = [*KNOWLEDGE_TOOLS, MOMENTS_TOOL] if knowledge is not None else []
         return {"service": product + "-hoard", "tools": controls + extra + [{k: v for k, v in t.items() if k != "module"} for t in catalog],
                 "instructions": "Independent modules, all OFF on first use. Never enable a collector merely to discover its tools. Existing tool names and schemas are preserved."}
 
@@ -346,6 +348,14 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
             return await toggle_module(args.get("module"), Toggle(enabled=args.get("enabled")))
         if knowledge is not None and tool in KNOWLEDGE_NAMES:
             return await knowledge_call(tool, args)
+        if product == "talos" and tool == MOMENTS_TOOL["name"]:
+            session_id, at, seconds = args.get("session_id"), args.get("at"), args.get("seconds")
+            if not isinstance(session_id, str) or not all(v is None or isinstance(v, (int, float)) for v in (at, seconds)):
+                raise HTTPException(400, "Give a session_id, and at and seconds as numbers.")
+            found = await asyncio.to_thread(moments.moments, app.state.materials, session_id, at, seconds or 30)
+            if found is None:
+                raise HTTPException(404, "Unknown session")
+            return found
         if tool not in by_name:
             raise HTTPException(404, "Unknown tool")
         module = modules[by_name[tool]["module"]]
@@ -534,7 +544,9 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
 
         def related_scope(request):
             try:
-                return knowledge.related_scope(request.query_params.get("uri"))
+                # «Lo que ya se sabe» asks with a POST: its uri comes in the body, already read by the route.
+                body = getattr(request, "_json", None)
+                return knowledge.related_scope(request.query_params.get("uri") or (body.get("uri") if isinstance(body, dict) else None))
             except KnowledgeError as exc:
                 if exc.code in DECLINED_CODES:  # refused on purpose: the panel stays silent (no «no responde», no Retry)
                     raise related.Declined(exc.code) from None

@@ -27,6 +27,8 @@ from funes_hoard.audio_memory.store import fts_query, segment_row, session_row
 from funes_hoard.hoard_link import fam_materials as fm
 from funes_hoard.hoard_link import ics
 
+from . import moments
+
 PRIVATE_TAGS = {"privado", "privada", "private"}
 MAX_LINES = 1200
 DATABASES = {"audio": "scribe-hoard.db", "clipboard": "echo-hoard.db", "screen": "argus-hoard.db", "activity": "funes.sqlite3",
@@ -210,6 +212,13 @@ class Materials:
                 said.setdefault(frame, entry.get("text") or "")
         return [fm.image(p, alt=said.get(p.stem, "")) for p in sorted(folder.glob("f*.jpg"), key=lambda p: int(re.sub(r"\D", "", p.stem) or 0))]
 
+    def _screens(self, sid: str, chapters: list[dict]) -> list[dict]:
+        """What was on the screen in each chapter, from the captures of that same time."""
+        found = moments.moments(self, sid)
+        return [fm.image(path, alt=f"{hms(chapter['start_s'])} {chapter['title']}: {window['title'] or window['app']}")
+                for chapter, window in moments.by_chapter(found, chapters)
+                if (path := moments.picture(self, sid, window["frame"], False))] if found else []
+
     def recording_preview(self, sid: str):
         found = self._session(sid)
         if found is None:
@@ -238,7 +247,7 @@ class Materials:
             (("Proyecto", "Project"), session["project"] or ""), (("Etiquetas", "Tags"), ", ".join(session["tags"])),
             (("Error", "Error"), session["error"]),
         ]))
-        frames = self._frames(sid, acta)
+        frames = self._frames(sid, acta) or self._screens(sid, chapters)
         if frames:
             blocks.append(fm.gallery(frames))
         if segments:
@@ -666,4 +675,6 @@ def _acta_html(session: dict, acta: dict, chapters: list[dict]) -> str:
 
 def install(app, folders) -> fm.Provider:
     found = Materials(folders)
+    moments.install(app, found)
+    app.state.materials = found
     return fm.install_fastapi(app, "talos", things=found.things, preview=found.preview, material=found.material)

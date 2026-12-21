@@ -19,7 +19,7 @@ def catalog():
     tools = json.loads((ROOT / (PRODUCT + "_hoard") / "catalog.json").read_text(encoding="utf-8"))
     from importlib import import_module
     specs = import_module(PRODUCT + "_hoard.native").SPECS
-    knowledge = import_module("talos_hoard.knowledge").TOOLS if PRODUCT == "talos" else []
+    knowledge = [*import_module("talos_hoard.knowledge").TOOLS, import_module("talos_hoard.moments").TOOL] if PRODUCT == "talos" else []
     link_health_definition = import_module(PRODUCT + "_hoard.runtime").link_health_definition
     return [
         link_health_definition(PRODUCT),
