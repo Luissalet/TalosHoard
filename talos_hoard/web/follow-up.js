@@ -50,13 +50,15 @@ function render() {
   items.replaceChildren();
   for (const item of loaded.items) {
     const row = element('article', '');
-    row.className = 'card';
-    row.style.marginBottom = '12px';
-    row.style.overflowWrap = 'anywhere';
-    const due = item.due_date ? new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(item.due_date)) : '';
-    row.append(element('h3', item.text), element('p', [t(item.kind), item.owner, due, item.project, item.title].filter(Boolean).join(' · ')));
-    const controls = element('div', '');
-    controls.className = 'row';
+    row.className = 'f-row';
+    const due = item.due_date ? new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(item.due_date)) : '';
+    const cell = (value, name) => { const node = element('span', value || ''); node.className = name; node.title = value || ''; return node; };
+    const text = element('b', item.text);
+    if (item.resolved_at) text.className = 'f-done';
+    row.append(text, cell(item.kind === 'action' ? item.owner : t(item.kind), 'f-owner'), cell(due, 'f-due num'), cell(item.project, 'f-project'));
+    const where = element('a', item.title);
+    where.className = 'f-where';
+    row.append(where);
     const control = element('button', t(item.resolved_at ? 'reopen' : 'resolve'));
     control.className = 'secondary';
     control.onclick = async () => {
@@ -73,10 +75,9 @@ function render() {
       }
     };
     const exact = item.start_s != null;
-    const link = element('a', t(exact ? 'openEvidence' : 'openSession'));
-    link.href = '/audio/#/sesiones/' + encodeURIComponent(item.session_id) + (exact ? '?t=' + item.start_s : '');
-    controls.append(control, link);
-    row.append(controls);
+    where.title = t(exact ? 'openEvidence' : 'openSession');
+    where.href = '/audio/#/sesiones/' + encodeURIComponent(item.session_id) + (exact ? '?t=' + item.start_s : '');
+    row.append(control);
     items.append(row);
   }
 }

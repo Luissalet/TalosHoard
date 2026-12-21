@@ -303,6 +303,11 @@ class FamKnowClient:
         self._load()
         return importlib.import_module(self.PACKAGE + ".fam_open")
 
+    def gestures(self):
+        """The same private package's ``fam_gestures`` (Space, Ctrl K, the tray), so the pages speak as ``talos``."""
+        self._load()
+        return importlib.import_module(self.PACKAGE + ".fam_gestures")
+
     def remember(self, item: dict, key: str) -> dict:
         return self._load()[1].remember(item, idempotency_key=key, timeout_s=PUSH_TIMEOUT_S)
 

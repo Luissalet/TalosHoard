@@ -108,25 +108,3 @@ select.field { appearance: auto; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 }
-
-/* Hoard family chrome (Writer's look): 220 px sidebar, 64 px brand row,
-   serif accent brand name, 10 px cards, quiet nav. */
-@media (min-width: 768px) {
-  .md\:grid-cols-\[216px_minmax\(0\,1fr\)\] { grid-template-columns: var(--hoard-sidebar-w) minmax(0, 1fr); }
-}
-aside { background: var(--hoard-surface) !important; border-color: var(--hoard-border) !important; }
-aside > :first-child { box-sizing: border-box; min-height: var(--hoard-header-h); padding-top: 0 !important; padding-bottom: 0 !important; border-bottom: 1px solid var(--hoard-border); }
-@media (min-width: 768px) { aside > :first-child { height: var(--hoard-header-h); } aside nav { padding-top: 12px; } }
-aside > :first-child > img { width: 32px; height: 32px; border-radius: var(--hoard-radius); }
-aside > :first-child > div > div:first-child { font-family: var(--hoard-font-serif); font-weight: 700; color: var(--hoard-accent); font-size: 15px; }
-.nav-link { min-height: 40px; border-radius: var(--hoard-radius); font-size: 14px !important; font-weight: 400; color: var(--hoard-text-muted); }
-.nav-link:hover { background: var(--hoard-elevated); color: var(--hoard-text); }
-.nav-link[aria-current="page"] svg { color: var(--hoard-accent); }
-main h1 { font-family: var(--hoard-font-serif); font-weight: 700 !important; font-size: 30px !important; color: var(--hoard-text); }
-.panel:hover { border-color: var(--hoard-border-hover); }
-.btn { border-radius: var(--hoard-radius); }
-.btn:hover { background: var(--hoard-elevated); border-color: var(--hoard-border-hover); }
-.field { border-radius: var(--hoard-radius); }
-.field:focus { border-color: var(--hoard-accent); outline: none; }
-.chip { border-radius: var(--hoard-radius-sm); }
-th { color: var(--hoard-text-dim); font-size: 12px; font-weight: 500; }

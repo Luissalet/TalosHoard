@@ -117,46 +117,33 @@ export default function App() {
 
   return (
     <AppContext.Provider value={value}>
-      <div className="min-h-dvh md:grid md:grid-cols-[216px_minmax(0,1fr)]">
-        <aside className="sticky top-0 z-10 border-b md:self-start md:h-dvh md:border-b-0 md:border-r" style={{ background: "var(--sidebar)", borderColor: "var(--line)" }}>
-          <div className="flex items-center gap-3 px-4 py-3 md:px-5 md:py-5">
-            <img src="/services/icon-192.png" alt="" width="34" height="34" className="rounded-lg" />
-            <div className="leading-tight">
-              <div className="text-[15px] font-semibold">Talos's Hoard</div>
-            </div>
-          </div>
-          <nav aria-label="Sections" className="flex gap-1 overflow-x-auto px-3 pb-2 md:flex-col">
+      <div className="t-marco">
+        <aside className="t-lateral">
+          <nav aria-label="Sections">
             {PAGES.map((p) => (
-              <a key={p.path} href={`#/${p.path}`} className="nav-link shrink-0 text-[13px]" aria-current={p.path === page.path ? "page" : undefined}>
+              <a key={p.path} href={`#/${p.path}`} className="nav-link" aria-current={p.path === page.path ? "page" : undefined}>
                 <Icon d={p.icon} />
                 {t(p.key)}
                 {p.path === "incidents" && openIncidents > 0 && (
-                  <span className="chip ml-auto" style={{ background: "var(--danger-bg)", color: "#ffb4ae" }}>{openIncidents}</span>
+                  <span className="chip chip-danger ml-auto num">{openIncidents}</span>
                 )}
               </a>
             ))}
           </nav>
-          <div className="hidden px-5 pt-4 md:block">
+          <div className="t-pie num">
             {status && (
-              <>
-                <div className="help text-[11px]">{t("last_check")}</div>
-                <div className="text-[12px]">
-                  {status.poller.last_tick ? new Date(status.poller.last_tick).toLocaleTimeString() : "—"} · {t("every")} {status.poller.interval_s} s
-                </div>
-              </>
+              <div>{t("last_check")} <b>{status.poller.last_tick ? new Date(status.poller.last_tick).toLocaleTimeString() : "—"}</b>, {t("every")} {status.poller.interval_s} s</div>
             )}
-            <button type="button" className="btn btn-sm mt-4" onClick={switchLang}>{t("language")}</button>
+            <button type="button" className="btn btn-sm mt-2" onClick={switchLang}>{t("language")}</button>
           </div>
         </aside>
-        <main className="min-w-0 px-4 py-4 md:px-8 md:py-7">
-          {error && (
-            <div className="mb-4 rounded-md border p-3 text-[13px]" style={{ background: "var(--danger-bg)", borderColor: "#e5534b66" }} role="alert">
-              {t("unreachable")}: {error}. <button type="button" className="btn-link" onClick={refresh}>{t("retry")}</button>
+        <main className="t-centro">
+          {error && <div className="h-aviso" role="alert"><span className="h-crece">{t("unreachable")}: {error}</span><button type="button" className="btn btn-sm" onClick={refresh}>{t("retry")}</button></div>}
+          <div className="t-cuerpo">
+            <Component param={route.param} query={route.query} />
+            <div className="mt-8 md:hidden">
+              <button type="button" className="btn btn-sm" onClick={switchLang}>{t("language")}</button>
             </div>
-          )}
-          <Component param={route.param} query={route.query} />
-          <div className="mt-8 md:hidden">
-            <button type="button" className="btn btn-sm" onClick={switchLang}>{t("language")}</button>
           </div>
         </main>
       </div>

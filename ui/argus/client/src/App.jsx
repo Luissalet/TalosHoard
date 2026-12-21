@@ -105,47 +105,34 @@ export default function App() {
 
   return (
     <AppContext.Provider value={value}>
-      <div className="min-h-dvh md:grid md:grid-cols-[224px_minmax(0,1fr)]">
-        <aside className="app-sidebar sticky top-0 z-10 border-b md:h-dvh md:border-b-0 md:border-r" style={{ background: "var(--sidebar)", borderColor: "var(--line)" }}>
-          <div className="flex items-center gap-2 px-4 py-3 md:px-5 md:py-5">
-            <img src="/screen/icon-192.png" alt="" className="h-8 w-8 rounded-md" width="32" height="32" />
-            <div className="leading-tight">
-              <div className="text-[15px] font-semibold">Talos's Hoard</div>
-              <div className="help text-[11px]">Memoria de pantalla</div>
-            </div>
-          </div>
-          <nav aria-label="Secciones" className="flex gap-1 overflow-x-auto px-3 pb-2 md:flex-col md:px-3">
+      <div className="t-marco">
+        <aside className="t-lateral">
+          <nav aria-label="Secciones">
             {PAGES.map((p) => (
-              <a key={p.path} href={`#/${p.path}`} className="nav-link shrink-0 text-[13px]" aria-current={p.path === page.path ? "page" : undefined}>
+              <a key={p.path} href={`#/${p.path}`} className="nav-link" aria-current={p.path === page.path ? "page" : undefined}>
                 <Icon d={p.icon} />
                 {p.label}
               </a>
             ))}
           </nav>
           {status && (
-            <div className="hidden px-5 pt-4 md:block">
-              <div className="help text-[11px]">Hoy</div>
-              <div className="text-[13px]"><span className="num font-semibold">{status.today.frames}</span> capturas · <span className="num">{status.today.hidden}</span> ocultas</div>
-              <div className="help text-[11px] mt-2">Disco</div>
-              <div className="text-[13px] num">{(status.disk_usage_bytes / 1024 / 1024).toFixed(0)} MB de {status.storage_cap_mb} MB</div>
+            <div className="t-pie num">
+              <div>Hoy <b>{status.today.frames}</b> capturas, <b>{status.today.hidden}</b> ocultas</div>
+              <div><b>{(status.disk_usage_bytes / 1024 / 1024).toFixed(0)}</b> de {status.storage_cap_mb} MB</div>
             </div>
           )}
         </aside>
-        <main className="min-w-0 px-4 py-4 md:px-10 md:py-8">
-          {error && (
-            <div className="mb-4 rounded-md border p-4 text-[13px]" style={{ background: "var(--danger-bg)", color: "var(--danger-ink)", borderColor: "var(--danger-line)" }} role="alert">
-              No se pudo contactar con Argus: {error}. <button type="button" className="btn-link" onClick={refresh}>Reintentar</button>
-            </div>
-          )}
-          <div className="mb-5">
+        <main className="t-centro">
+          {error && <div className="h-aviso" role="alert"><span className="h-crece">No se pudo contactar con Pantalla: {error}</span><button type="button" className="btn btn-sm" onClick={refresh}>Reintentar</button></div>}
+          <div className="t-tira">
             <Banner
               status={status}
               onPause={() => act(api.pause, "Captura en pausa.")}
-              onResume={() => act(api.resume, "Argus vuelve a mirar.")}
+              onResume={() => act(api.resume, "Captura en marcha.")}
               onPrivate={(v) => act(() => api.setPrivate(v), v ? "Modo privado activado." : "Modo privado desactivado.")}
             />
           </div>
-          {status ? <Component key={page.path} /> : !error && <p className="help p-8">Cargando…</p>}
+          <div className="t-cuerpo">{status ? <Component key={page.path} /> : !error && <p className="h-carga">Cargando</p>}</div>
         </main>
       </div>
       {viewer && <FrameViewer frameId={viewer} onClose={() => setViewer(null)} onNavigate={setViewer} />}

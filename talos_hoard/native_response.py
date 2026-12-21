@@ -5,14 +5,17 @@ import re
 
 from starlette.responses import JSONResponse, Response
 
+from .frame import frame
+
 
 class NativeResponse(Response):
-    def __init__(self, module, path, *, name, product, on_quit, when_disabled=None, extra_tool=None):
+    def __init__(self, module, path, *, name, product, on_quit, when_disabled=None, extra_tool=None, modules=()):
         super().__init__()
         self.module, self.path = module, path
         self.name, self.product, self.on_quit = name, product, on_quit
         self.when_disabled = when_disabled
         self.extra_tool = extra_tool
+        self.modules = modules
 
     def decorate(self, body, headers):
         key, path, product, name = self.module.spec["id"], self.path, self.product, self.name
@@ -29,13 +32,8 @@ class NativeResponse(Response):
                 tools.append(self.extra_tool)
             return json.dumps(catalogue, ensure_ascii=False).encode()
         if "text/html" in ctype:
-            body = re.sub(rb'<title>.*?</title>', lambda m: ("<title>" + name + " · " + self.module.spec["name"] + "</title>").encode(), body, count=1)
-            body = re.sub(rb'data-hoard-app="[^"]*"', f'data-hoard-app="{product}"'.encode(), body)
-            extra = b'<link rel="stylesheet" href="/static/product-theme.css"><link rel="stylesheet" href="/static/module-shell.css">'
-            body = body.replace(b"</head>", extra + b"</head>", 1)
-            bar = (f'<nav class="fusion-bar" aria-label="{name}"><a href="/"><img src="/static/icon-192.png" width="28" height="28" alt="">{name}</a>'
-                   f'<span>{self.module.spec["name"]}</span><a class="fusion-functions" href="/">Funciones</a></nav>').encode()
-            body = re.sub(rb'(<body[^>]*>)', lambda m: m[0] + bar, body, count=1)
+            shown = self.modules or [dict(self.module.spec, enabled=True)]
+            body = frame(body, shown, key, name=name, title=self.module.spec["name"] + " - Talos")
             body = body.replace(b'"/api/copilot/', f'"/{key}/api/copilot/'.encode()).replace(b"'/api/copilot/", f"'/{key}/api/copilot/".encode())
         if path == "manifest.webmanifest" and "json" in ctype:
             manifest = json.loads(body)

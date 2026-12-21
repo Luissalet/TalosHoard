@@ -18,8 +18,9 @@ export const useApp = () => useContext(AppContext);
 
 function useHashRoute() {
   const read = () => {
-    const parts = window.location.hash.replace(/^#\/?/, "").split("/");
-    return { page: parts[0] || "historial", param: parts[1] || null };
+    const [path, query] = window.location.hash.replace(/^#\/?/, "").split("?");
+    const parts = path.split("/");
+    return { page: parts[0] || "historial", param: parts[1] || null, query: new URLSearchParams(query || "") };
   };
   const [route, setRoute] = useState(read);
   useEffect(() => {
@@ -88,43 +89,29 @@ export default function App() {
 
   return (
     <AppContext.Provider value={value}>
-      <div className="min-h-dvh md:grid md:grid-cols-[224px_minmax(0,1fr)]">
-        <aside className="sticky top-0 z-10 border-b md:h-dvh md:border-b-0 md:border-r" style={{ background: "var(--sidebar)", borderColor: "var(--line)" }}>
-          <div className="flex items-center gap-2 px-4 py-3 md:px-5 md:py-5">
-            <img src="/clipboard/icon-192.png" alt="" className="h-8 w-8 rounded-md" width="32" height="32" />
-            <div className="leading-tight">
-              <div className="text-[15px] font-semibold">Talos's Hoard</div>
-              <div className="help text-[11px]">Portapapeles</div>
-            </div>
-          </div>
-          <nav aria-label="Secciones" className="flex gap-1 overflow-x-auto px-3 pb-2 md:flex-col md:px-3">
+      <div className="t-marco">
+        <aside className="t-lateral">
+          <nav aria-label="Secciones">
             {PAGES.map((p) => (
-              <a key={p.path} href={`#/${p.path}`} className="nav-link shrink-0 text-[13px]" aria-current={p.path === page.path ? "page" : undefined}>
+              <a key={p.path} href={`#/${p.path}`} className="nav-link" aria-current={p.path === page.path ? "page" : undefined}>
                 <Icon d={p.icon} />
                 {p.label}
               </a>
             ))}
           </nav>
           {status && (
-            <div className="hidden px-5 pt-4 md:block">
-              <div className="help text-[11px]">{captureState(status).label}</div>
-              <button type="button" className="btn btn-sm mt-2 w-full" onClick={togglePause}>
+            <div className="t-pie num">
+              <div><b>{captureState(status).label}</b></div>
+              <div><b>{status.clips_count}</b> copias, <b>{status.pinned_count}</b> fijadas</div>
+              <button type="button" className="btn btn-sm mt-2 w-full" onClick={togglePause} title={!status.watching && !status.paused ? "Quitar la pausa no inicia la captura si está detenida." : undefined}>
                 {status.paused ? "Quitar pausa" : "Poner en pausa"}
               </button>
-              {!status.watching && !status.paused && <p className="help mt-2">Quitar la pausa no inicia la captura si está detenida.</p>}
-              <div className="help mt-3 text-[11px]">
-                <span className="num font-semibold">{status.clips_count}</span> copias · <span className="num">{status.pinned_count}</span> fijadas
-              </div>
             </div>
           )}
         </aside>
-        <main className="min-w-0 px-4 py-4 md:px-10 md:py-8">
-          {error && (
-            <div className="mb-4 rounded-md border p-4 text-[13px]" style={{ background: "var(--danger-bg)", color: "var(--danger-ink)", borderColor: "var(--danger-line)" }} role="alert">
-              No se pudo contactar con Echo: {error}. <button type="button" className="btn-link" onClick={refreshStatus}>Reintentar</button>
-            </div>
-          )}
-          <Component param={route.param} />
+        <main className="t-centro">
+          {error && <div className="h-aviso" role="alert"><span className="h-crece">No se pudo contactar con Portapapeles: {error}</span><button type="button" className="btn btn-sm" onClick={refreshStatus}>Reintentar</button></div>}
+          <div className="t-cuerpo"><Component param={route.param} query={route.query} /></div>
         </main>
       </div>
       <Toast message={toast} onClose={() => setToast(null)} />

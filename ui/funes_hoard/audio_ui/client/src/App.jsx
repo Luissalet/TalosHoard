@@ -92,45 +92,31 @@ export default function App() {
 
   return (
     <AppContext.Provider value={value}>
-      <div className="min-h-dvh md:grid md:grid-cols-[224px_minmax(0,1fr)]">
-        <aside className="sticky top-0 z-10 border-b md:h-dvh md:border-b-0 md:border-r" style={{ background: "var(--sidebar)", borderColor: "var(--line)" }}>
-          <div className="brand-row flex items-center gap-2 px-4 py-3 md:px-5 md:py-5">
-            <img src="/static/icon-192.png" alt="" width="32" height="32" className="h-8 w-8 rounded-md" />
-            <div className="leading-tight">
-              <div className="brand-name text-[15px] font-semibold">Talos · Audio</div>
-              <div className="help text-[11px]">Grabadora y transcripción</div>
-            </div>
-            <a className="btn-link ml-auto text-[12px]" href="/">Funciones</a>
-          </div>
-          <nav aria-label="Secciones" className="flex gap-1 overflow-x-auto px-3 pb-2 md:flex-col md:px-3">
+      <div className="t-marco">
+        <aside className="t-lateral">
+          <nav aria-label="Secciones">
             {PAGES.map((p) => (
-              <a key={p.path} href={`#/${p.path}`} className="nav-link shrink-0 text-[13px]" aria-current={p.path === page.path ? "page" : undefined}>
+              <a key={p.path} href={`#/${p.path}`} className="nav-link" aria-current={p.path === page.path ? "page" : undefined}>
                 <Icon d={p.icon} />
                 {p.label}
               </a>
             ))}
           </nav>
           {status && (
-            <div className="hidden px-5 pt-4 md:block">
-              <div className="help text-[11px]">Sesiones</div>
-              <div className="text-[13px] num font-semibold">{status.sessions_total}</div>
-              <div className="help text-[11px] mt-2">Modelo</div>
-              <div className="text-[13px]">{status.transcriber.model} · {status.transcriber.device}</div>
+            <div className="t-pie num">
+              <div><b>{status.sessions_total}</b> sesiones</div>
+              <div>{status.transcriber.model}, {status.transcriber.device}</div>
             </div>
           )}
         </aside>
-        <main className="min-w-0 px-4 py-4 md:px-10 md:py-8">
-          {error && (
-            <div className="mb-4 rounded-md border p-4 text-[13px]" style={{ background: "var(--danger-bg)", color: "var(--danger-ink)", borderColor: "var(--danger-line)" }} role="alert">
-              No se pudo contactar con el módulo de audio: {error}. <button type="button" className="btn-link" onClick={refresh}>Reintentar</button>
-            </div>
-          )}
+        <main className="t-centro">
+          {error && <div className="h-aviso" role="alert"><span className="h-crece">No se pudo contactar con Audio: {error}</span><button type="button" className="btn btn-sm" onClick={refresh}>Reintentar</button></div>}
           {status && (status.recording || status.queue_depth > 0) && (
-            <div className="mb-5">
+            <div className="t-tira">
               <Banner status={status} onStop={stopRecording} />
             </div>
           )}
-          {status ? <Component key={`${page.path}/${route.id || ""}`} /> : !error && <p className="help p-8">Cargando…</p>}
+          <div className="t-cuerpo">{status ? <Component key={`${page.path}/${route.id || ""}`} /> : !error && <p className="h-carga">Cargando</p>}</div>
         </main>
       </div>
       <Toast message={toast} onClose={() => setToast(null)} />
