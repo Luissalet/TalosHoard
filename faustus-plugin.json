@@ -149,6 +149,7 @@
   },
   "notes": "Start explicitly from Hoard Hub. Catalogue discovery never starts the server or engines. All modules default OFF; choices persist after explicit activation. Histories are mapped in place, never copied.",
   "x-family": {
+    "hosted": {"ok": false, "why": {"es": "Lee la pantalla, el micrófono y las carpetas todo el tiempo.", "en": "It reads the screen, the microphone and folders all the time."}},
     "link_check": {
       "health_tool": "talos_link_health"
     },
