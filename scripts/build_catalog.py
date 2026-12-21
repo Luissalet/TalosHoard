@@ -19,6 +19,8 @@ async def main():
         catalog = importlib.import_module(package + ".agent_tools").tool_catalog()
         tools.extend({**t, "module": module} for t in catalog)
     if product == "talos":
+        from funes_hoard.audio_memory.meeting_changes import make_proposals
+        tools.extend({**t, "module": "audio"} for t in make_proposals(ROOT, lambda: None).catalog())
         from funes_hoard.mcp_server import mcp
         from funes_hoard.api import AGENT_TOOLS
         for tool in await mcp.list_tools():

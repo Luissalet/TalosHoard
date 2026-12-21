@@ -10,4 +10,4 @@ def create_app(data_dir=None, port=None):
     root = Path(__file__).parent
     data_dir = Path(data_dir or os.environ.get("TALOS_DATA_DIR") or root.parent / "data")
     return create_runtime(name="Talos's Hoard", product="talos", root=root, data_dir=data_dir,
-                          specs=SPECS, port=port, factory=lambda key, path: factory(key, path, port=port))
+                          specs=SPECS, port=port, factory=lambda key, path, **options: factory(key, path, port=port, **options))

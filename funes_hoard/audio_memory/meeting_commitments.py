@@ -20,6 +20,7 @@ import time
 from datetime import date, datetime
 from urllib.parse import quote, unquote, urlsplit
 
+from funes_hoard.hoard_link.fam_proposals import rehearsing
 from funes_hoard.hoard_link import family
 
 from . import minutes_revisions
@@ -262,7 +263,8 @@ def correct(svc, session_id: str, item_id: str, fields: dict, *, skip_app: str =
             if name == "due_date":
                 item["due_text"] = ""
         revision = svc.minutes.store.save(minutes, "corrected") if changed else (minutes_revisions.latest(svc.db, session_id) or {}).get("revision")
-    sent = send(svc, session_id, item_ids=[item_id], skip_app=skip_app)
+    # Nobody outside is told while a proposal only tries the change.
+    sent = {"state": "rehearsed"} if rehearsing() else send(svc, session_id, item_ids=[item_id], skip_app=skip_app)
     return {"session_id": session_id, "item_id": item_id, "due": item.get("due_date"), "owner": item.get("owner") or "",
             "action": item.get("action"), "changed": bool(changed), "fields": sorted(changed), "revision": revision, "sent": sent}
 

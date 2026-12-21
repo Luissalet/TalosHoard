@@ -26,10 +26,12 @@ def _call(name: str, arguments: dict, request: Request):
         raise AppError("unavailable", str(error)) from error
 
 
-router = make_agent_router(
-    tools_fn=tool_catalog,
-    call_fn=_call,
-    token_fn=lambda request: services(request).token,
-    instructions=AGENT_INSTRUCTIONS,
-    app_name="funes-audio",
-)
+def make_router(proposals=None):
+    return make_agent_router(
+        tools_fn=tool_catalog,
+        call_fn=_call,
+        token_fn=lambda request: services(request).token,
+        instructions=AGENT_INSTRUCTIONS,
+        app_name="funes-audio",
+        proposals=proposals,
+    )

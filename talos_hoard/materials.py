@@ -170,7 +170,7 @@ class Materials:
                 continue
             out.append(fm.thing("recording", row["id"], row["title"], created=row["started_at"], updated=max(row["ended_at"] or row["started_at"], edited or 0),
                                 revision=_rev(row["title"], row["notes"], row["tags"], row["duration_s"], row["lines"], row["last"], edited),
-                                summary=" · ".join(facts), project=self._project(row), type=None if sound else "text",
+                                summary=", ".join(facts), project=self._project(row), type=None if sound else "text",
                                 formats=sound + written, matched=bool(row["found"])))
         return out
 
@@ -327,7 +327,7 @@ class Materials:
             first = next((line for line in (row["acta"] or "").split("\n") if line.strip()), "")
             out.append(fm.thing("minutes", row["id"], f"Acta: {row['title']}", created=row["started_at"], updated=row["revised_at"] or row["written_at"],
                                 revision=_rev(row["title"], row["revision"], row["written_at"] if not row["revision"] else ""),
-                                summary=" · ".join(p for p in [*facts, first] if p), project=self._project(row), matched=bool(row["found"])))
+                                summary=", ".join(p for p in [*facts, first] if p), project=self._project(row), matched=bool(row["found"])))
         return out
 
     def minutes_preview(self, sid: str):
@@ -387,7 +387,7 @@ class Materials:
             first = " ".join((r["text"] or "").split())
             size = f"{r['image_width']} × {r['image_height']}" if image else _count(r["chars"], "letra", "letras")
             out.append(fm.thing("clip", r["id"], r["label"] or first[:80] or "Imagen copiada", created=r["first_seen_at"], updated=r["last_seen_at"],
-                                revision=_rev(r["sha256"], r["label"]), summary=" · ".join(p for p in (first[:110] if r["label"] else "", r["source_app"], size) if p),
+                                revision=_rev(r["sha256"], r["label"]), summary=", ".join(p for p in (first[:110] if r["label"] else "", r["source_app"], size) if p),
                                 type="image" if image else "text", formats=["image/png", "text/plain"] if image else ["text/plain"],
                                 matched=bool(q.text) and all(w in fm._fold(r["text"]) for w in fm._fold(q.text).split())))
         return out
@@ -444,7 +444,7 @@ class Materials:
     def captures(self, q) -> list[dict]:
         where, params = ("id = ?", [q.id]) if q.id is not None else ("pinned = 1", [])
         return [fm.thing("capture", r["id"], r["window_title"] or r["app"] or "Captura", created=r["captured_at"], updated=r["captured_at"],
-                         revision=_rev(r["phash"], r["ocr_status"]), summary=" · ".join(p for p in (r["app"], _when(r["captured_at"]), f"{r['width']} × {r['height']}") if p))
+                         revision=_rev(r["phash"], r["ocr_status"]), summary=", ".join(p for p in (r["app"], _when(r["captured_at"]), f"{r['width']} × {r['height']}") if p))
                 for r in self._rows("screen", f"SELECT * FROM frames WHERE {where} ORDER BY captured_at DESC LIMIT ?", (*params, q.limit))]
 
     def _capture(self, fid):
@@ -496,7 +496,7 @@ class Materials:
         for r in self._rows("activity", f"SELECT * FROM recall_cases {where} ORDER BY updated_at DESC LIMIT ?", (*params, q.limit)):
             body = json.loads(r["body"])
             out.append(fm.thing("investigation", r["id"], body.get("name") or body.get("query") or "Investigación", updated=r["updated_at"], revision=_rev(r["body"]),
-                                summary=" · ".join(p for p in (_count(len(body.get("pins") or []), "prueba", "pruebas"), " ".join((body.get("note") or "").split())) if p)))
+                                summary=", ".join(p for p in (_count(len(body.get("pins") or []), "prueba", "pruebas"), " ".join((body.get("note") or "").split())) if p)))
         return out
 
     def _case(self, cid) -> str | None:
@@ -535,7 +535,7 @@ class Materials:
             name = names.get(r["service"], r["service"])
             state = f"duró {_length(r['closed_at'] - r['opened_at'])}" if r["closed_at"] else "sigue abierto"
             out.append(fm.thing("incident", r["id"], f"{name}, {_when(r['opened_at'])}", created=r["opened_at"], updated=r["closed_at"] or r["opened_at"],
-                                revision=_rev(r["closed_at"], r["probable_cause"], r["actions"], r["context_final"]), summary=" · ".join(p for p in (state, _cause(r)) if p)))
+                                revision=_rev(r["closed_at"], r["probable_cause"], r["actions"], r["context_final"]), summary=", ".join(p for p in (state, _cause(r)) if p)))
         return out
 
     def _incident(self, iid) -> tuple | None:
@@ -595,7 +595,7 @@ class Materials:
             state, at = states.get(s["id"], ({}, None))
             says = {"up": "responde", "down": "no responde"}.get(str(state.get("state") or ""), "sin comprobar")
             out.append(fm.thing("site", s["id"], s["name"], updated=state.get("since") or at or file.stat().st_mtime,
-                                revision=_rev(s["name"], s["url"]), summary=f"{says} · {s['url']}",
+                                revision=_rev(s["name"], s["url"]), summary=f"{says}, {s['url']}",
                                 formats=["link/url", "table/csv"] if s["id"] in audited else ["link/url"]))
         return out[:q.limit]
 

@@ -12,6 +12,7 @@ import secrets
 import time
 from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import datetime, timedelta
+from inspect import signature
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -144,6 +145,16 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
                 return response.json()
             native_sources[source] = (native_source, f"http://127.0.0.1:{port}/{target}", str(modules[target].data_dir / "mcp-token"))
 
+        def audio_services():
+            running = modules["audio"].app
+            if running is None:
+                from funes_hoard.hoard_link.agentkit import AppError
+                raise AppError("module_disabled", "Turn on the Audio module to read or change its meetings.", status=409)
+            return running.state.services
+
+        from funes_hoard.audio_memory.meeting_changes import make_proposals
+        proposals = make_proposals(data_dir, audio_services)
+
         def build_native(key, path):
             if key == "audio":
                 from funes_hoard.hoard_link import family
@@ -151,7 +162,8 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
                 activity_path = modules["activity"].data_dir
                 read_or_create_token(activity_path / "mcp-token")
                 family.configure("funes", str(activity_path), token_file=str(activity_path / "mcp-token"))
-            instance = factory(key, path)
+            takes = key == "audio" and any(p.kind is p.VAR_KEYWORD or p.name == "proposals" for p in signature(factory).parameters.values())
+            instance = factory(key, path, proposals=proposals) if takes else factory(key, path)
             if key == "activity":
                 instance.state.sources_registry.native_sources = native_sources
             return instance
@@ -208,6 +220,8 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
             for module in reversed(list(modules.values())):
                 if module.app is not None:
                     await module.set_enabled(False)
+            if product == "talos":
+                proposals.close()
 
     app = FastAPI(title=name, lifespan=lifespan)
     app.state.modules = modules
@@ -314,9 +328,9 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
     @app.post("/api/agent/call")
     async def call(request: Request):
         authorize(request)
-        return await dispatch(await request.json())
+        return await dispatch(await request.json(), {k: v for k, v in request.headers.items() if k.startswith(("x-hoard-", "x-agent-"))})
 
-    async def dispatch(payload):
+    async def dispatch(payload, headers=None):
         tool, args = payload.get("name"), payload.get("arguments") or {}
         if tool == link_health["name"]:
             if payload.get("arguments") not in (None, {}):
@@ -334,7 +348,7 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
         module_token_file = module.data_dir / "mcp-token"
         module_token = module_token_file.read_text(encoding="utf-8").strip() if module_token_file.exists() else ""
         response = await module.request("POST", "/api/agent/call", json=payload,
-                                        headers={"Host": f"127.0.0.1:{port}", "Authorization": "Bearer " + module_token})
+                                        headers={**(headers or {}), "Host": f"127.0.0.1:{port}", "Authorization": "Bearer " + module_token})
         return JSONResponse(response.json(), status_code=response.status_code)
 
     @app.get("/legacy/funes/api/health")
@@ -485,6 +499,9 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
         # What the other apps of the family can find, preview and take from here (docs: x-family.materials).
         from .materials import install as install_materials
         install_materials(app, lambda key: modules[key].data_dir)
+        # Changes to a meeting kept apart until the person keeps or discards each one (docs: proposals).
+        from funes_hoard.hoard_link import fam_proposals
+        fam_proposals.install_fastapi(app, proposals)
 
     @app.get("/")
     async def index():

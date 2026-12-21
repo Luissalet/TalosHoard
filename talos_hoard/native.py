@@ -16,7 +16,7 @@ SPECS = [
 ]
 
 
-def factory(key, data_dir, *, port):
+def factory(key, data_dir, *, port, proposals=None):
     if key == "activity":
         from funes_hoard.api import create_app
         return create_app(data_dir, static_dir=Path(__file__).parent.parent / "funes_hoard" / "static", port=port, audio_enabled=False)
@@ -28,7 +28,7 @@ def factory(key, data_dir, *, port):
         link = Link(backend.load_link_config(data_dir.parent))
         config = Config.from_env()
         config.data_dir, config.port, config.data_dir_configured = data_dir, port, True
-        app = create_app(config, link_provider=lambda: link)
+        app = create_app(config, link_provider=lambda: link, proposals=proposals)
         original = app.router.lifespan_context
 
         @asynccontextmanager

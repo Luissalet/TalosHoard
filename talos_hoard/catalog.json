@@ -3871,6 +3871,215 @@
     "module": "audio"
   },
   {
+    "name": "minutes_edit",
+    "description": "Change parts of the minutes: summary, decisions, agreements, open questions, attendees. Editar el acta.\nOnly the given parts change and a new version is kept. A decision or question that is only reworded stays the same line; an agreement is named by its id, so its deadline follows. Open a proposal first (proposal_open) to let the person keep or discard each change.\nSinónimos: editar el acta, corregir el acta, cambiar el resumen, añadir un acuerdo, quitar una decisión.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "$defs": {
+        "ActionChange": {
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "The agreement to change (from scribe_minutes or minutes_get). Without it, a new one.",
+              "title": "Id"
+            },
+            "action": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Action"
+            },
+            "owner": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "yo for the user",
+              "title": "Owner"
+            },
+            "counterpart": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Counterpart"
+            },
+            "due": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "YYYY-MM-DD or the words said («el viernes»); empty clears it",
+              "title": "Due"
+            },
+            "quote": {
+              "anyOf": [
+                {
+                  "maxLength": 1000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Exact words of the transcript that show it",
+              "title": "Quote"
+            },
+            "remove": {
+              "default": false,
+              "title": "Remove",
+              "type": "boolean"
+            }
+          },
+          "title": "ActionChange",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "session_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Session Id",
+          "type": "string"
+        },
+        "summary": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 40,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The whole summary, one line each",
+          "title": "Summary"
+        },
+        "decisions": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 60,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "All the decisions as they must stay",
+          "title": "Decisions"
+        },
+        "open_questions": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 60,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Open Questions"
+        },
+        "participants": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 60,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Participants"
+        },
+        "actions": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/ActionChange"
+              },
+              "maxItems": 100,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Actions"
+        },
+        "replace_actions": {
+          "default": false,
+          "description": "True: agreements not listed in `actions` go away",
+          "title": "Replace Actions",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "session_id"
+      ],
+      "title": "MinutesEditArgs",
+      "type": "object"
+    },
+    "module": "audio"
+  },
+  {
     "name": "minutes_revision_get",
     "description": "One version of the minutes as Markdown, with its hash, and the list of versions / Versiones del acta.\nReturns {revision, text, sha256, size_bytes, filename}; list_all adds every version with what changed in each agreement and the document it was filed as.\nSinónimos: historial del acta, qué cambió en el acta, versión anterior del acta",
     "annotations": {
@@ -4360,6 +4569,379 @@
       ],
       "title": "SessionIdArgs",
       "type": "object"
+    },
+    "module": "audio"
+  },
+  {
+    "name": "proposal_open",
+    "description": "Start a proposal: from here on the writes of this session are kept apart as changes and the person keeps or discards each one. uri is hoard://talos/recording/<id>, hoard://talos/minutes/<id>. Finish with proposal_ready.\nAbrir una propuesta de cambios sin tocar los datos.",
+    "inputSchema": {
+      "type": "object",
+      "required": [
+        "uri",
+        "request"
+      ],
+      "properties": {
+        "uri": {
+          "type": "string",
+          "description": "What the proposal is about."
+        },
+        "request": {
+          "type": "string",
+          "description": "What the person asked for, in their words."
+        },
+        "title": {
+          "type": "string"
+        },
+        "changes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "description": "The changes, all stored or none.",
+          "items": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "The place, by ids: title, slides/<id>/notes."
+              },
+              "after": {
+                "description": "The new value; for a quoted passage, the text that replaces it."
+              },
+              "quote": {
+                "type": "string",
+                "description": "Only this passage of the text, copied exactly."
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "set",
+                  "insert",
+                  "delete"
+                ]
+              },
+              "position": {
+                "type": "object",
+                "description": "For a new item: {\"after\": <id of the item before it> | null}."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why, in one sentence for the person."
+              },
+              "depends_on": {
+                "type": "array",
+                "items": {},
+                "description": "Changes that have to be kept first (id, number or ref)."
+              },
+              "ref": {
+                "type": "string",
+                "description": "A name for this change, for depends_on in the same call."
+              },
+              "uri": {
+                "type": "string",
+                "description": "Another thing of this app, when it is not the proposal's."
+              },
+              "split": {
+                "type": "boolean",
+                "description": "false keeps a long text as one change instead of one per sentence."
+              }
+            }
+          }
+        }
+      }
+    },
+    "x-common": "proposals",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "module": "audio"
+  },
+  {
+    "name": "proposal_add",
+    "description": "Add changes to a proposal: a value, a quoted passage of a text, a new item or one to take out.\nAñadir cambios a una propuesta.",
+    "inputSchema": {
+      "type": "object",
+      "required": [
+        "proposal",
+        "changes"
+      ],
+      "properties": {
+        "proposal": {
+          "type": "string",
+          "description": "The proposal's id."
+        },
+        "changes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "description": "The changes, all stored or none.",
+          "items": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "The place, by ids: title, slides/<id>/notes."
+              },
+              "after": {
+                "description": "The new value; for a quoted passage, the text that replaces it."
+              },
+              "quote": {
+                "type": "string",
+                "description": "Only this passage of the text, copied exactly."
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "set",
+                  "insert",
+                  "delete"
+                ]
+              },
+              "position": {
+                "type": "object",
+                "description": "For a new item: {\"after\": <id of the item before it> | null}."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why, in one sentence for the person."
+              },
+              "depends_on": {
+                "type": "array",
+                "items": {},
+                "description": "Changes that have to be kept first (id, number or ref)."
+              },
+              "ref": {
+                "type": "string",
+                "description": "A name for this change, for depends_on in the same call."
+              },
+              "uri": {
+                "type": "string",
+                "description": "Another thing of this app, when it is not the proposal's."
+              },
+              "split": {
+                "type": "boolean",
+                "description": "false keeps a long text as one change instead of one per sentence."
+              }
+            }
+          }
+        }
+      }
+    },
+    "x-common": "proposals",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "module": "audio"
+  },
+  {
+    "name": "proposal_ready",
+    "description": "Hand the proposal to the person, with one sentence on what it does.\nEntregar la propuesta para que se decida.",
+    "inputSchema": {
+      "type": "object",
+      "required": [
+        "proposal"
+      ],
+      "properties": {
+        "proposal": {
+          "type": "string",
+          "description": "The proposal's id."
+        },
+        "summary": {
+          "type": "string"
+        }
+      }
+    },
+    "x-common": "proposals",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "module": "audio"
+  },
+  {
+    "name": "proposal_list",
+    "description": "List the proposals waiting for a decision, or those of one thing.\nVer las propuestas pendientes.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "uri": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "description": "open, ready, closed, withdrawn (several with commas)."
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        }
+      }
+    },
+    "x-common": "proposals",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "module": "audio"
+  },
+  {
+    "name": "proposal_get",
+    "description": "Read a proposal with its changes, checked against the data as it is now.\nLeer una propuesta con sus cambios.",
+    "inputSchema": {
+      "type": "object",
+      "required": [
+        "proposal"
+      ],
+      "properties": {
+        "proposal": {
+          "type": "string",
+          "description": "The proposal's id."
+        }
+      }
+    },
+    "x-common": "proposals",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "module": "audio"
+  },
+  {
+    "name": "proposal_decide",
+    "description": "Keep or discard changes when the person says which ones. Keeping writes them.\nConservar o descartar cambios.",
+    "inputSchema": {
+      "type": "object",
+      "required": [
+        "proposal"
+      ],
+      "properties": {
+        "proposal": {
+          "type": "string",
+          "description": "The proposal's id."
+        },
+        "keep": {
+          "description": "Change ids or their numbers, or \"all\".",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "string",
+              "enum": [
+                "all"
+              ]
+            }
+          ]
+        },
+        "discard": {
+          "description": "Change ids or their numbers, or \"all\".",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "string",
+              "enum": [
+                "all"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "x-common": "proposals",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "module": "audio"
+  },
+  {
+    "name": "proposal_undo",
+    "description": "Take back a decision: the last one, or that of the given changes.\nDeshacer una decisión.",
+    "inputSchema": {
+      "type": "object",
+      "required": [
+        "proposal"
+      ],
+      "properties": {
+        "proposal": {
+          "type": "string",
+          "description": "The proposal's id."
+        },
+        "changes": {
+          "description": "Change ids or their numbers, or \"all\".",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "string",
+              "enum": [
+                "all"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "x-common": "proposals",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
     },
     "module": "audio"
   },

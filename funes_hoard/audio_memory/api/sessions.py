@@ -19,6 +19,7 @@ from ..follow_up import follow_up
 from ..importer import MAX_UPLOAD_BYTES
 from ..minutes import render_minutes_md
 from ..live import live_events
+from ..meeting_changes import edit_minutes
 from typing import Literal
 
 from ..settings import Kind, Language
@@ -38,6 +39,7 @@ class StartBody(BaseModel):
 
 class MinutesBody(BaseModel):
     regenerate: bool = False
+    propose: bool = False  # True: what the new minutes change is left as a proposal; the stored ones stay
     wait: bool = False  # True: answer when the minutes are written (can take minutes); False: queue and poll GET
 
 
@@ -208,11 +210,36 @@ def make_minutes(request: Request, session_id: str, body: MinutesBody | None = N
     session = require_session(svc, session_id)
     if session["status"] != "done":
         raise HTTPException(409, "The session is not transcribed yet.")
+    proposals = getattr(request.app.state, "proposals", None)
+    if body.propose and proposals is not None and svc.minutes.store.get(session_id) is not None:
+        from ..meeting_changes import propose_minutes
+        queued = svc.minutes.schedule_as(session_id, lambda: propose_minutes(svc, proposals, session_id))
+        return {**_with_commitments(svc, session_id, svc.minutes.view(session_id)), "queued": queued}
     if body.wait:
         result = svc.minutes.generate(session_id, regenerate=body.regenerate)
         return {**_with_commitments(svc, session_id, svc.minutes.view(session_id)), "result": result["status"]}
     queued = svc.minutes.schedule(session_id, regenerate=body.regenerate)
     return {**_with_commitments(svc, session_id, svc.minutes.view(session_id)), "queued": queued}
+
+
+class MinutesEditBody(BaseModel):
+    summary: list[str] | None = Field(None, max_length=40)
+    decisions: list[str] | None = Field(None, max_length=60)
+    open_questions: list[str] | None = Field(None, max_length=60)
+    participants: list[str] | None = Field(None, max_length=60)
+    actions: list[dict] | None = Field(None, max_length=100)
+
+
+@router.patch("/{session_id}/minutes")
+def change_minutes(request: Request, session_id: str, body: MinutesEditBody):
+    """Change some parts of the minutes by hand; the rest stays and a new version is kept."""
+    svc = services(request)
+    require_session(svc, session_id)
+    try:
+        edit_minutes(svc, session_id, summary=body.summary, decisions=body.decisions, questions=body.open_questions, participants=body.participants, actions=body.actions)
+    except (LookupError, ValueError) as error:
+        raise _lookup(error) from error
+    return _with_commitments(svc, session_id, svc.minutes.view(session_id))
 
 
 class LineBody(BaseModel):

@@ -17,6 +17,7 @@ from .importer import ALLOWED_EXT, MAX_UPLOAD_BYTES
 from . import meeting_commitments, meeting_import, minutes_revisions
 from .commitment_transfer import transfer_commitments
 from .follow_up import follow_up
+from .meeting_changes import edit_minutes
 from .minutes import family_view
 from .services import Services
 from .timeparse import TIME_HELP, iso_local, parse_bound
@@ -190,6 +191,26 @@ class ActionCorrectArgs(BaseModel):
     owner: str | None = Field(None, max_length=80, description="Who does it: a name, or yo for the user; empty text leaves nobody.")
     counterpart: str | None = Field(None, max_length=80, description="Who it is for.")
     action: str | None = Field(None, max_length=300, description="Corrected words of the agreement.")
+
+
+class ActionChange(BaseModel):
+    id: str | None = Field(None, max_length=64, description="The agreement to change (from scribe_minutes or minutes_get). Without it, a new one.")
+    action: str | None = Field(None, max_length=300)
+    owner: str | None = Field(None, max_length=80, description="yo for the user")
+    counterpart: str | None = Field(None, max_length=80)
+    due: str | None = Field(None, max_length=120, description="YYYY-MM-DD or the words said («el viernes»); empty clears it")
+    quote: str | None = Field(None, max_length=1000, description="Exact words of the transcript that show it")
+    remove: bool = False
+
+
+class MinutesEditArgs(BaseModel):
+    session_id: str = Field(..., min_length=1, max_length=64)
+    summary: list[str] | None = Field(None, max_length=40, description="The whole summary, one line each")
+    decisions: list[str] | None = Field(None, max_length=60, description="All the decisions as they must stay")
+    open_questions: list[str] | None = Field(None, max_length=60)
+    participants: list[str] | None = Field(None, max_length=60)
+    actions: list[ActionChange] | None = Field(None, max_length=100)
+    replace_actions: bool = Field(False, description="True: agreements not listed in `actions` go away")
 
 
 class MinutesRevisionArgs(BaseModel):
@@ -465,6 +486,11 @@ def run_action_correct(svc: Services, a: ActionCorrectArgs):
     return meeting_commitments.correct(svc, a.session_id, a.item_id, {"due": a.due, "owner": a.owner, "counterpart": a.counterpart, "action": a.action})
 
 
+def run_minutes_edit(svc: Services, a: MinutesEditArgs):
+    return edit_minutes(svc, a.session_id, summary=a.summary, decisions=a.decisions, questions=a.open_questions, participants=a.participants,
+                        actions=[c.model_dump() for c in a.actions] if a.actions is not None else None, replace_actions=a.replace_actions)
+
+
 def run_minutes_revision(svc: Services, a: MinutesRevisionArgs):
     _require(svc, a.minutes_id)
     version = meeting_commitments.revision_text(svc, a.minutes_id, a.revision)
@@ -677,6 +703,7 @@ TOOLS: list[Tool] = [
          "of the minutes and survives writing them again.\n"
          "Sinónimos: cambia el responsable del acuerdo, lo hace otra persona, corrige el acta, reasigna el compromiso",
          ActionCorrectArgs, _ann(False, False, True), run_action_correct),
+    Tool("minutes_edit", "Change parts of the minutes: summary, decisions, agreements, open questions, attendees. Editar el acta.\nOnly the given parts change and a new version is kept. A decision or question that is only reworded stays the same line; an agreement is named by its id, so its deadline follows. Open a proposal first (proposal_open) to let the person keep or discard each change.\nSinónimos: editar el acta, corregir el acta, cambiar el resumen, añadir un acuerdo, quitar una decisión.", MinutesEditArgs, _ann(False, False, True), run_minutes_edit),
     Tool("minutes_revision_get", "One version of the minutes as Markdown, with its hash, and the list of versions / Versiones del acta.\n"
          "Returns {revision, text, sha256, size_bytes, filename}; list_all adds every version with what changed in each agreement "
          "and the document it was filed as.\nSinónimos: historial del acta, qué cambió en el acta, versión anterior del acta",

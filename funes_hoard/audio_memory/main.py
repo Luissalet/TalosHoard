@@ -10,7 +10,7 @@ from pathlib import Path
 from fastapi import FastAPI
 
 from . import __version__
-from .api import ROUTERS
+from .api import ROUTERS, make_agent_router
 from .config import Config
 from .services import Services
 from funes_hoard.hoard_link.guard import install_guard
@@ -19,8 +19,9 @@ from funes_hoard.hoard_link.service import install_error_handlers, install_spa
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
-def create_app(config: Config | None = None, link_provider=None, emit=None) -> FastAPI:
-    """`link_provider` returns the host app's Hoard Link, used to write meeting minutes; `emit` overrides family.emit (tests)."""
+def create_app(config: Config | None = None, link_provider=None, emit=None, proposals=None) -> FastAPI:
+    """`link_provider` returns the host app's Hoard Link, used to write meeting minutes; `emit` overrides family.emit (tests);
+    `proposals` keeps apart what an agent wants to change (`meeting_changes.make_proposals`)."""
     config = config or Config.from_env()
 
     @asynccontextmanager
@@ -43,6 +44,8 @@ def create_app(config: Config | None = None, link_provider=None, emit=None) -> F
 
     for router in ROUTERS:
         app.include_router(router)
+    app.include_router(make_agent_router(proposals))
+    app.state.proposals = proposals
 
     install_spa(app, STATIC_DIR)
 

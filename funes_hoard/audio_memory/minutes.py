@@ -29,6 +29,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
+from difflib import SequenceMatcher
 from typing import Any, Callable
 from urllib.parse import quote
 
@@ -466,6 +467,36 @@ def family_view(session_id: str, minutes: dict) -> dict:
 
 
 # --------------------------------------------------------------------- storage --
+def text_ids(minutes: dict, key: str) -> list[str]:
+    """The id of each decision or open question: the stored one, or the key of its words."""
+    from .follow_up import item_key
+
+    kept = ((minutes.get("stats") or {}).get("ids") or {}).get(key) or []
+    texts = minutes.get(key) or []
+    return list(kept) if len(kept) == len(texts) and len(set(kept)) == len(kept) else [item_key(key, text, i if text in texts[:i] else None) for i, text in enumerate(texts)]
+
+
+def keep_text_ids(before: dict | None, after: dict) -> None:
+    """A decision or a question that is only reworded keeps its id, so a change is seen as a change and not as another line."""
+    ids = {}
+    for key in ("decisions", "open_questions"):
+        texts, wanted = after.get(key) or [], ((after.get("stats") or {}).get("ids") or {}).get(key) or []
+        if wanted and len(wanted) == len(texts) == len(set(wanted)):
+            ids[key] = wanted  # who saves already knows which line is which
+            continue
+        old = list(zip(text_ids(before, key), before.get(key) or [])) if before else []
+        ranked = sorted(((SequenceMatcher(None, _norm_key(a), _norm_key(b), autojunk=False).ratio(), i, j) for i, (_, a) in enumerate(old) for j, b in enumerate(texts)), reverse=True)
+        found: dict[int, str] = {}
+        used: set[int] = set()
+        for score, i, j in ranked:
+            if score >= 0.5 and i not in used and j not in found:
+                found[j] = old[i][0]
+                used.add(i)
+        fresh = text_ids({key: texts}, key)
+        ids[key] = [found.get(j) or fresh[j] for j in range(len(texts))]
+    after["stats"] = {**(after.get("stats") or {}), "ids": ids}
+
+
 class MinutesStore:
     def __init__(self, db: Database):
         self.db = db
@@ -494,6 +525,7 @@ class MinutesStore:
             if before is not None:
                 minutes_revisions.remember(self.db, before, "previous")
             last = minutes_revisions.latest(self.db, minutes["session_id"])
+            keep_text_ids(before, minutes)
             minutes["action_items"] = minutes_revisions.reconcile(last["content"]["action_items"] if last else [], minutes["action_items"])
             self.db.conn.execute(
                 "INSERT INTO minutes(session_id, summary, decisions, action_items, open_questions, participants, model, created_at, stats)"
@@ -635,6 +667,30 @@ class MinutesService:
         self.announce(session, result)
         return {"status": "ready", "cached": False, "minutes": self.get(session_id)}
 
+    def draft(self, session_id: str) -> dict:
+        """Minutes written again by the model and not stored: ``{status, minutes?, detail?}``."""
+        session = self.sessions.get(session_id)
+        if session is None:
+            raise LookupError(f"Unknown session: {session_id}")
+        transcript = Transcript(self.sessions.segments(session_id))
+        link = self._link()
+        if session["status"] != "done" or not transcript.segments:
+            return {"status": "not_ready" if session["status"] != "done" else "no_speech", "detail": "There is no finished transcript to read."}
+        if link is None:
+            return {"status": "no_model", "detail": "No Hoard Link is configured in this app."}
+        with self._lock_for(session_id):
+            with self._guard:
+                self._active.add(session_id)
+            try:
+                return {"status": "ready", "minutes": self._write(session, transcript, link)}
+            except _NoModel as error:
+                return {"status": "no_model", "detail": str(error)}
+            except MinutesError as error:
+                return {"status": "error", "detail": str(error)}
+            finally:
+                with self._guard:
+                    self._active.discard(session_id)
+
     def announce(self, session: dict, minutes: dict) -> None:
         """Final minutes exist (written or imported): tell the family, and whoever keeps sent commitments in step."""
         if self.on_saved:
@@ -655,9 +711,25 @@ class MinutesService:
                 return False
             self._queued.add(session_id)
 
+        return self._queue(session_id, lambda: self.generate(session_id, regenerate=regenerate, automatic=automatic))
+
+    def schedule_as(self, session_id: str, work: Callable[[], dict]) -> bool:
+        """Queue another way of writing the minutes of a session (a proposal); its outcome is what the page shows."""
+        with self._guard:
+            if session_id in self._queued:
+                return False
+            self._queued.add(session_id)
+
+        def run() -> None:
+            outcome = work()
+            self._last[session_id] = {k: outcome[k] for k in ("status", "detail", "proposal", "changes") if k in outcome}
+
+        return self._queue(session_id, run)
+
+    def _queue(self, session_id: str, work: Callable[[], Any]) -> bool:
         def job() -> None:
             try:
-                self.generate(session_id, regenerate=regenerate, automatic=automatic)
+                work()
             except Exception:  # noqa: BLE001 - a failing job must not kill the pool thread
                 log.exception("minutes for %s failed", session_id)
             finally:
