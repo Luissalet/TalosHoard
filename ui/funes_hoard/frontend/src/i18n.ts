@@ -152,7 +152,7 @@ export const STRINGS = {
     features: "Features",
     write_my_day: "Write my day",
     write_my_day_hint: "Summarise the day in a short narrative using the shared language model, from the same data activity_summary sees (never raw window titles).",
-    write_my_day_button: "Write my day",
+    write_my_day_button: "Write",
     meetings_away: "Meetings & media idle threshold",
     meetings_away_hint: "Minutes of no keyboard/mouse input before a meeting or a video (also one in a browser tab) starts counting as away; the time before that stays in Meetings or Media.",
     regenerate: "Regenerate",
@@ -383,7 +383,7 @@ export const STRINGS = {
     features: "Funciones",
     write_my_day: "Escribe mi día",
     write_my_day_hint: "Resume el día en una narración breve con el modelo de lenguaje compartido, a partir de los mismos datos que ve activity_summary (nunca títulos de ventana reales).",
-    write_my_day_button: "Escribe mi día",
+    write_my_day_button: "Escribir",
     meetings_away: "Umbral de inactividad en reuniones y vídeo",
     meetings_away_hint: "Minutos sin teclado ni ratón antes de que una reunión o un vídeo (también en una pestaña del navegador) empiecen a contar como ausencia; el tiempo anterior sigue en Reuniones o Multimedia.",
     regenerate: "Regenerar",
@@ -466,6 +466,8 @@ export const STRINGS = {
 } as const;
 
 export function detectLang(): Lang {
+  const chosen = (window as { talos?: { lang?: string } }).talos?.lang; // the bar decides for every module
+  if (chosen === "es" || chosen === "en") return chosen;
   try {
     const nav = navigator.language || "en";
     return nav.toLowerCase().startsWith("es") ? "es" : "en";

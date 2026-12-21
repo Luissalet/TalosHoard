@@ -35,7 +35,7 @@ export function AgentLane({ day, lang }: { day: string; lang: Lang }) {
     failed: t.agents_failed, cancelled: t.agents_cancelled };
   return <section className="card agent-lane" aria-labelledby="agents-day-title" data-testid="agents-lane">
     <div className="agent-lane__head">
-      <h2 id="agents-day-title">{t.agents_day}</h2>
+      <h2 id="agents-day-title" className="section-title">{t.agents_day}</h2>
       <button className="btn btn-small" onClick={() => { setOffset(0); setRefresh(n => n + 1); }} disabled={busy} aria-label={t.agents_refresh}>
         <RefreshCw size={15} /> {t.agents_refresh}
       </button>
@@ -44,7 +44,7 @@ export function AgentLane({ day, lang }: { day: string; lang: Lang }) {
     <div className="agent-lane__filters" aria-label={t.agents_filter}>
       <button className="btn btn-small" aria-pressed={!kind} onClick={() => { setKind(''); setOffset(0); }}>{t.agents_all}</button>
       {(['turn', 'task', 'commit'] as const).map(value => <button className="btn btn-small" key={value} aria-pressed={kind === value}
-        onClick={() => { setKind(value); setOffset(0); }}>{labels[value]}{data && ` · ${data.totals[value]}`}</button>)}
+        onClick={() => { setKind(value); setOffset(0); }}>{labels[value]}{data ? ` ${data.totals[value]}` : ""}</button>)}
     </div>
     {data && Object.entries(data.sources).map(([name, source]) => !source.ok ?
       <p className="agent-lane__notice" key={name}>{names[name] ?? name}: {t.agents_unavailable}</p> : source.truncated ?
@@ -59,7 +59,7 @@ export function AgentLane({ day, lang }: { day: string; lang: Lang }) {
         <span className="agent-lane__icon" aria-hidden="true">{item.kind === 'turn' ? <Bot size={17} /> : item.kind === 'task' ? <CheckCircle2 size={17} /> : <GitCommit size={17} />}</span>
         <div className="agent-lane__body">
           <div className="agent-lane__title">{item.kind === 'turn' ? t.agents_turn_title : item.title}</div>
-          <div className="agent-lane__meta">{[item.agent, item.repo, item.kind === 'turn' ? states[item.status] : '', `${names[item.source] ?? item.source} · ${item.source_id}`].filter(Boolean).join(' · ')}</div>
+          <div className="agent-lane__meta" title={String(item.source_id)}>{[item.agent, item.repo, item.kind === 'turn' ? states[item.status] : '', names[item.source] ?? item.source].filter(Boolean).join(', ')}</div>
         </div>
       </li>)}
     </ol>}

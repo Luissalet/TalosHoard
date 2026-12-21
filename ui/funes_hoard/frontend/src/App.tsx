@@ -1,5 +1,4 @@
 import { useEffect, useState, useCallback } from "react";
-import { Header, type ThemeMode } from "./components/Header";
 import { Sidebar, type ViewId } from "./components/Sidebar";
 import { TodayView } from "./components/TodayView";
 import { WeekView } from "./components/WeekView";
@@ -54,19 +53,10 @@ function routeHash(r: Route): string {
   return `#/today/${r.day}${r.at ? `@${Math.round(r.at)}` : ""}`;
 }
 
-function loadTheme(): ThemeMode {
-  try {
-    return (localStorage.getItem("funes-theme") as ThemeMode) || "system";
-  } catch {
-    return "system";
-  }
-}
-
 export default function App() {
   const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash));
   const view = route.view;
-  const [lang, setLang] = useState<Lang>(detectLang());
-  const [theme, setTheme] = useState<ThemeMode>(loadTheme());
+  const [lang] = useState<Lang>(detectLang());
   const [status, setStatus] = useState<StatusInfo | null>(null);
 
   const refreshStatus = useCallback(() => {
@@ -80,17 +70,6 @@ export default function App() {
     const id = setInterval(refreshStatus, 15000);
     return () => clearInterval(id);
   }, [refreshStatus]);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    if (theme === "system") root.removeAttribute("data-theme");
-    else root.setAttribute("data-theme", theme);
-    try {
-      localStorage.setItem("funes-theme", theme);
-    } catch {
-      /* ignore */
-    }
-  }, [theme]);
 
   useEffect(() => {
     const onHash = () => setRoute(parseHash(window.location.hash));
@@ -110,18 +89,14 @@ export default function App() {
 
   const t = STRINGS[lang];
   const today = isoDay(new Date());
-  const yesterday = isoDay(new Date(Date.now() - 86400000));
   const day = route.day ?? today;
-  // C3: the header said "Today" while showing any other day.
-  const title =
-    view !== "today" || day === today ? t[TITLES[view]] : day === yesterday ? t.day_picker_yesterday : t.nav_day;
 
   return (
-    <div className="layout">
+    <div className="t-marco">
       <Sidebar view={view} onNavigate={(v) => navigate({ view: v })} lang={lang} status={status} />
-      <div className="main">
-        <Header title={title} lang={lang} onLangChange={setLang} theme={theme} onThemeChange={setTheme} />
+      <main className="t-centro">
         <div className="content">
+          {view !== "today" && <header className="t-cab"><h1>{t[TITLES[view]]}</h1></header>}
           {view === "today" && (
             <TodayView
               lang={lang}
@@ -142,7 +117,7 @@ export default function App() {
           {view === "assistant" && <AssistantActivityView lang={lang} />}
           {view === "settings" && <SettingsView lang={lang} />}
         </div>
-      </div>
+      </main>
     </div>
   );
 }

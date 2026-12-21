@@ -213,7 +213,7 @@
       },
       {
         "uri": "hoard://talos/day/{id}",
-        "path": "/activity/#/today?day={id}"
+        "path": "/activity/#/today/{id}"
       },
       {
         "uri": "hoard://talos/investigation/{id}",

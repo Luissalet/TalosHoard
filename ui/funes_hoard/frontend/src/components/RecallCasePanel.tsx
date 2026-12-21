@@ -132,7 +132,7 @@ export function RecallCasePanel({ lang, result, includeDropped, busy, onOpen }: 
       <h3>{t.title}</h3>
       {error && <p role="alert">{error} <button type="button" className="btn btn-ghost" onClick={load}>{t.retry}</button></p>}
       {items?.length ? <ul className="recall-case-list">{items.map(item => (
-        <li key={item.id}><a href={"#/timeline/" + encodeURIComponent(item.id)}
+        <li key={item.id}><a data-hoard-thing={`hoard://talos/investigation/${item.id}`} data-hoard-type="collection" data-hoard-title={item.name} href={"#/timeline/" + encodeURIComponent(item.id)}
           aria-current={item.id === id ? "page" : undefined}>{item.name}</a></li>
       ))}</ul> : <p role="status">{items ? t.empty : t.loading}</p>}
       {items && id && !active && <p role="status">{t.missing}</p>}
