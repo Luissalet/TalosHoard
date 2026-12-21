@@ -1,12 +1,27 @@
 # Talos's Hoard: ficha para Faustus
 
-## Qué añade esta versión
+## Una barra para todos los módulos
+
+Todas las páginas llevan la misma barra (`talos_hoard/frame.py`, `web/frame.css`, `web/frame.js`): los módulos como pestañas, Ctrl K, Reuniones y procedimientos, Memoria central, Funciones, tema e idioma. El tema y el idioma se eligen una vez para todo Talos (`talos-theme`, `talos-lang`). Cómo se ve cada cosa está en `DESIGN.md`.
+
+## La reunión sobre su reloj
+
+- Página de una sesión (`/audio/#/sesiones/<id>`, con `?t=<segundo>` o `?accion=<acuerdo>`): carriles por voz, capítulos, pantalla, copias y archivos; texto por turnos; acta y ficha al lado.
+- `meeting_moments {session_id, at?, seconds?}` dice qué ventana había delante, qué se copió y qué archivos se abrieron, en segundos desde el principio. Rutas: `GET /api/meetings/<id>/moments` y `GET /api/meetings/<id>/screen/<captura>?small=1`. Lee las bases de Pantalla, Portapapeles y Actividad sin encender esos módulos; nunca devuelve copias sensibles ni capturas de fuera de la reunión, y una grabación importada no tiene momentos porque su reloj no es el de este equipo.
+- Texto: `scribe_correct`, `scribe_speaker`, `scribe_import_transcript`; por HTTP, `PATCH /audio/api/sessions/<id>/segments`, `POST …/segments/restore`, `POST …/speakers`, `POST /audio/api/import/transcript`.
+- Acta: `minutes_edit`; por HTTP, `PATCH /audio/api/sessions/<id>/minutes` con `summary`, `decisions`, `open_questions`, `participants` o `actions`. `POST …/minutes {regenerate, propose}` vuelve a escribirla y deja las diferencias como propuesta.
+- Propuestas: `recording` (`title`, `notes`, `tags`, `voices/<línea>/name`, `lines/<id>/text|speaker`) y `minutes` (`summary`, `decisions/<id>`, `questions/<id>`, `actions/<id>/action|owner|counterpart|due`, `participants`). Una voz se nombra por la primera línea que dice.
+
+## Direcciones de cada cosa
+
+`x-family.open`: grabación y acta en Audio, copia (`/clipboard/#/historial/<id>`), selección (`/clipboard/#/historial?reunidas=<id>`), captura (`/screen/#/linea/<id>`), día (`/activity/#/today/<día>`), investigación (`/activity/#/timeline/<id>`), incidencia (`/services/#/incidents/<id>`) y web (`/services/#/sites/<id>`).
+
+## Voz a texto y requisitos
 - Voz a texto de respaldo en CPU (`transcribe_engines`, `transcribe_file` con `engine`; ajustes «Motor» y «Whistle para audios cortos»).
 - Reuniones a requisitos y pendientes (`scribe_requirements`, `scribe_requirement_link`; REST bajo `/audio/api/sessions/{id}/requirements`).
 - Observación de pantalla a borrador de procedimiento (`activity_procedure_draft`; REST `POST /activity/api/procedure/draft`).
 - Página `/static/analysis.html` (castellano e inglés) con ambas vistas.
 - `faustus_attention` y `faustus_farm` (y la tarjeta de la granja del panel) siguen a Faustus cuando corre en una Spark: prueban `CASSANDRA_FAUSTUS_URL` y luego la dirección que publica el Hub, y aceptan direcciones de la tailnet (`*.ts.net`, `100.64.0.0/10`) además de loopback. El resultado trae `url` (la que contestó) y, si ninguna contesta, `tried`.
-- El catálogo de `/api/agent/tools` pasa a 107 herramientas.
 - En Disco, la carpeta actual y el espacio libre de la barra de rutas seleccionan la ruta completa para copiarla con `Ctrl+C`.
 
 La portada **Funciones** enlaza las investigaciones y sesiones recientes de los módulos activos. Usa las listas de la API de Actividad y Audio para abrir el elemento directamente.
@@ -57,7 +72,7 @@ La dirección de Recuerdo conserva la consulta y sus filtros al recargar o volve
 Faustus puede listar, guardar y quitar investigaciones con `recall_cases`, `recall_case_save` y `recall_case_delete`. `recall_case_save` acepta el identificador de una investigación para editarla. La dirección directa usa `/activity/#/timeline/<id>`. La interfaz usa `GET` y `POST /activity/api/recall/cases` y `DELETE /activity/api/recall/cases/<id>`.
 
 ## Relacionado en la familia
-- En la página de una sesión de Audio con acta final, la columna lateral (debajo de Etiquetas; al final de la página en móvil) muestra lo que las otras aplicaciones de la familia saben de esa reunión, agrupado por aplicación y con enlace al sitio exacto. En **Reuniones y procedimientos**, un procedimiento ya publicado muestra lo mismo debajo de su estado.
+- En la página de una sesión de Audio con acta final, **Ficha** muestra lo que las otras aplicaciones de la familia saben de esa reunión, agrupado por aplicación y con enlace al sitio exacto. En **Reuniones y procedimientos**, un procedimiento ya publicado muestra lo mismo debajo de su estado.
 - Del acta solo se lee lo que Talos publicaría de ella (resumen, decisiones y preguntas abiertas; nunca acciones, participantes ni transcripción) y de ahí solo salen el título y unas pocas palabras distintivas. Del procedimiento solo sale su título; un borrador sin publicar no pregunta nada.
 - El ámbito lo decide el servidor a partir del `uri` (`KnowledgePublisher.related_scope`): un acta, la esfera personal, como la archiva Talos; un procedimiento o resumen publicado, la esfera y el proyecto con que se publicó. El `scope` que mande la página no cuenta y los elementos del propio Talos no aparecen.
 - Un acta sin terminar, que se está reescribiendo o de una sesión con la etiqueta `privado`, `privada` o `private` no pregunta nada (`data-private`), y el servidor también la rechaza (409 o 403).
@@ -85,7 +100,7 @@ El servidor fusionado se puede enmarcar dentro del App Dock de Faustus: una nave
 
 ## Abrir por URI
 
-`faustus-plugin.json` → `x-family.open` (3 patrones): `digest/meeting-<sesión>` → `/audio/#/sesiones/<sesión>` (el módulo de audio cuelga de `/audio/`; si está apagado, esa página lo dice); `digest/session-<id>` → `/static/knowledge.html?entry=project_session:<id>` y `procedure/procedure-<id>` → `/static/knowledge.html?entry=procedure:<id>` (`knowledge.js` marca esa entrada en «Lo publicado»; el texto sigue sin mostrarse). Las URI de origen (`audio-session`, `work-session`, `procedure-draft`) no abren nada concreto. Pruebas: `tests/test_open_uri.py` (usa el resolvedor real del Hub si su repo está al lado).
+`faustus-plugin.json` → `x-family.open` : `digest/meeting-<sesión>` → `/audio/#/sesiones/<sesión>` (el módulo de audio cuelga de `/audio/`; si está apagado, esa página lo dice); `digest/session-<id>` → `/static/knowledge.html?entry=project_session:<id>` y `procedure/procedure-<id>` → `/static/knowledge.html?entry=procedure:<id>` (`knowledge.js` marca esa entrada en «Lo publicado»; el texto sigue sin mostrarse). Las URI de origen (`audio-session`, `work-session`, `procedure-draft`) no abren nada concreto. Pruebas: `tests/test_open_uri.py` (usa el resolvedor real del Hub si su repo está al lado).
 
 ## Enlaces de la familia y esfera de las actas
 
