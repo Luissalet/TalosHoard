@@ -31,6 +31,8 @@ class NativeResponse(Response):
             if not any(isinstance(tool, dict) and tool.get("name") == self.extra_tool["name"] for tool in tools):
                 tools.append(self.extra_tool)
             return json.dumps(catalogue, ensure_ascii=False).encode()
+        if key == "disk" and ("text/html" in ctype or "javascript" in ctype):  # its own addresses, before the bar brings Talos's
+            body = re.sub(rb'([\x22\x27\x60])/(?!disk/|static/|/)(?=[a-zA-Z])', rb'\1/disk/', body)
         if "text/html" in ctype:
             shown = self.modules or [dict(self.module.spec, enabled=True)]
             body = frame(body, shown, key, name=name, title=self.module.spec["name"] + " - Talos")
@@ -47,8 +49,6 @@ class NativeResponse(Response):
             body = body.replace(b'"/api/"', f'"/{key}/api/"'.encode()).replace(b'"/assets/"', f'"/{key}/assets/"'.encode())
             body = body.replace(b'name !== CACHE_NAME', f'name.startsWith("{key}-") && name !== CACHE_NAME'.encode())
             headers["service-worker-allowed"] = f"/{key}/"
-        if key == "disk" and ("text/html" in ctype or "javascript" in ctype):
-            body = re.sub(rb'([\x22\x27\x60])/(?!disk/|static/|/)(?=[a-zA-Z])', rb'\1/disk/', body)
         return body
 
     async def __call__(self, scope, receive, send):
