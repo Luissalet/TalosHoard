@@ -2855,6 +2855,184 @@
     "module": "audio"
   },
   {
+    "name": "scribe_correct",
+    "description": "Correct lines of a transcript: what they say or who says them. Corregir la transcripción.\nChanges the words or the speaker of the given lines (ids come from scribe_transcript); an empty text takes the line out. The answer carries how they were. Search, exports and new minutes use the corrected text; transcribing the session again replaces it.\nSinónimos: corregir transcripción, está mal transcrito, quien habla es, cambiar una frase, error de transcripción.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "$defs": {
+        "LineChange": {
+          "properties": {
+            "id": {
+              "description": "Number of the line (`id` in scribe_transcript)",
+              "title": "Id",
+              "type": "integer"
+            },
+            "text": {
+              "anyOf": [
+                {
+                  "maxLength": 4000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "What it really says; empty takes the line out",
+              "title": "Text"
+            },
+            "speaker": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Who says this line",
+              "title": "Speaker"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "title": "LineChange",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "session_id": {
+          "title": "Session Id",
+          "type": "string"
+        },
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/LineChange"
+          },
+          "maxItems": 500,
+          "minItems": 1,
+          "title": "Changes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "session_id",
+        "changes"
+      ],
+      "title": "CorrectArgs",
+      "type": "object"
+    },
+    "module": "audio"
+  },
+  {
+    "name": "scribe_speaker",
+    "description": "Give a voice its name in a whole transcript (otros -> Marta). Poner nombre a quien habla.\nRenames one speaker in every line of the session and in the quotes of its minutes. Two voices with the same name become one.\nSinónimos: quién habla, renombrar hablante, ese es, la otra voz es, poner nombre a la voz.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "properties": {
+        "session_id": {
+          "title": "Session Id",
+          "type": "string"
+        },
+        "speaker": {
+          "description": "The voice as the transcript calls it now (otros, S1, a name)",
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Speaker",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "speaker",
+        "name"
+      ],
+      "title": "SpeakerArgs",
+      "type": "object"
+    },
+    "module": "audio"
+  },
+  {
+    "name": "scribe_import_transcript",
+    "description": "Create a session from a transcript written elsewhere: SRT, WebVTT or `Name: words` text. Importar una transcripción.\nKeeps times and speakers when the text has them. The session has no sound; it can be searched, summarised into minutes and exported like any other.\nSinónimos: importar transcripción, subtítulos, srt, vtt, transcripción de la llamada, notas de quién dijo qué, chat de la reunión.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "properties": {
+        "text": {
+          "description": "SRT, WebVTT or plain text (`[mm:ss] Name: words`, `Name: words` or paragraphs)",
+          "maxLength": 2000000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "title": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Title",
+          "type": "string"
+        },
+        "kind": {
+          "default": "meeting",
+          "enum": [
+            "meeting",
+            "interview",
+            "note",
+            "other"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "started_at": {
+          "default": "",
+          "description": "When it happened (ISO); now when empty",
+          "maxLength": 40,
+          "title": "Started At",
+          "type": "string"
+        },
+        "language": {
+          "default": "auto",
+          "enum": [
+            "auto",
+            "es",
+            "en"
+          ],
+          "title": "Language",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "ImportTranscriptArgs",
+      "type": "object"
+    },
+    "module": "audio"
+  },
+  {
     "name": "scribe_note",
     "description": "Append text to a session's notes (decisions, action items, a summary the user approved).\nAn identical trailing note is returned with existing=true instead of appended again.\nSinónimos: nota, apunta, añade a las notas, apuntes de la sesión.",
     "annotations": {
@@ -3223,6 +3401,16 @@
           "minimum": 0,
           "title": "Wait S",
           "type": "number"
+        },
+        "format": {
+          "default": "segments",
+          "description": "srt: the finished job as SubRip subtitles in `srt`, instead of `segments`.",
+          "enum": [
+            "segments",
+            "srt"
+          ],
+          "title": "Format",
+          "type": "string"
         }
       },
       "required": [

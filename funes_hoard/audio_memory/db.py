@@ -151,6 +151,10 @@ MIGRATIONS: list[str] = [
     ALTER TABLE minutes_commitment_links ADD COLUMN sent TEXT NOT NULL DEFAULT '';
     ALTER TABLE sessions ADD COLUMN source_ref TEXT NOT NULL DEFAULT '';
     """,
+    # 10: when somebody last corrected the transcript by hand (its words or who says them); 0 while it is as it was heard
+    """
+    ALTER TABLE sessions ADD COLUMN edited_at REAL NOT NULL DEFAULT 0;
+    """,
 ]
 
 

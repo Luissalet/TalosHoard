@@ -118,7 +118,7 @@
         "recall_case_save",
         "recall_case_delete",
         "sources_status",
-        "funes_link_health"
+        "funes_link_health", "scribe_correct", "scribe_speaker", "scribe_import_transcript"
       ]
     },
     "copilot": true,

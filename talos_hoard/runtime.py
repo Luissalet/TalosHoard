@@ -481,6 +481,11 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
                               ("procedures/publish", "procedure_publish"), ("procedures/unpublish", "procedure_unpublish")):
             app.add_api_route("/api/knowledge/" + _route, knowledge_route(_tool), methods=["POST"])
 
+    if product == "talos":
+        # What the other apps of the family can find, preview and take from here (docs: x-family.materials).
+        from .materials import install as install_materials
+        install_materials(app, lambda key: modules[key].data_dir)
+
     @app.get("/")
     async def index():
         return FileResponse(root / "web" / "index.html")

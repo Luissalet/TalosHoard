@@ -45,6 +45,14 @@ def normalize_tags(tags) -> list[str]:
     return seen[:30]
 
 
+def clean_speaker(name) -> str:
+    """The name of a voice as it is stored: one line, no «+» (it joins two voices in a quote)."""
+    clean = " ".join(str(name or "").replace("+", " ").split())[:60]
+    if not clean:
+        raise ValueError("The voice needs a name.")
+    return "yo" if clean.lower() == "yo" else clean
+
+
 def session_row(row) -> dict:
     return {
         "id": row["id"],
@@ -64,6 +72,7 @@ def session_row(row) -> dict:
         "stats": json.loads(row["stats"] or "{}"),
         "sphere": (row["sphere"] if "sphere" in row.keys() else "") or DEFAULT_SPHERE,
         "project": (row["project"] if "project" in row.keys() else "") or None,
+        "edited_at": (row["edited_at"] if "edited_at" in row.keys() else 0) or None,
     }
 
 
@@ -269,6 +278,73 @@ class SessionStore:
                 self.db.conn.execute("ROLLBACK")
                 raise
         return stored
+
+    def correct_segments(self, session_id: str, changes: list[dict]) -> list[dict]:
+        """Correct what lines say or who says them: ``[{id, text?, speaker?}]``. An empty ``text`` takes the line out.
+        All of them or none; returns the lines as they were, so a correction can be taken back."""
+        before = []
+        with self.db.lock:
+            known = {s["id"]: s for s in self.segments(session_id)}
+            missing = [c["id"] for c in changes if int(c["id"]) not in known]
+            if missing:
+                raise LookupError(f"This transcript has no line {missing[0]}.")
+            self.db.conn.execute("SAVEPOINT correct_lines")
+            try:
+                for change in changes:
+                    old = known[int(change["id"])]
+                    text = " ".join(str(change["text"]).split()) if change.get("text") is not None else old["text"]
+                    speaker = clean_speaker(change["speaker"]) if change.get("speaker") is not None else old["speaker"]
+                    if text == old["text"] and speaker == old["speaker"]:
+                        continue
+                    before.append(old)
+                    if not text:
+                        self.db.conn.execute("DELETE FROM segments_fts WHERE segment_id = ?", (old["id"],))
+                        self.db.conn.execute("DELETE FROM segments WHERE id = ?", (old["id"],))
+                        continue
+                    self.db.conn.execute("UPDATE segments SET text = ?, speaker = ?, words = CASE WHEN text = ? THEN words ELSE NULL END WHERE id = ?",
+                                         (text, speaker, text, old["id"]))
+                    self.db.conn.execute("UPDATE segments_fts SET text = ? WHERE segment_id = ?", (text, old["id"]))
+                if before:
+                    self.db.conn.execute("UPDATE sessions SET edited_at = ? WHERE id = ?", (time.time(), session_id))
+                self.db.conn.execute("RELEASE correct_lines")
+            except Exception:
+                self.db.conn.execute("ROLLBACK TO correct_lines")
+                self.db.conn.execute("RELEASE correct_lines")
+                raise
+        return before
+
+    def restore_segment(self, session_id: str, line: dict) -> dict:
+        """Put back a line that was taken out, with the number it had."""
+        with self.db.lock:
+            session = self.get(session_id)
+            if session is None:
+                raise LookupError(f"Unknown session: {session_id}")
+            free = line.get("id") and self.db.conn.execute("SELECT 1 FROM segments WHERE id = ?", (int(line["id"]),)).fetchone() is None
+            cursor = self.db.conn.execute(
+                "INSERT INTO segments(id, session_id, start_s, end_s, speaker, text, confidence, live) VALUES (?,?,?,?,?,?,?,0)",
+                (int(line["id"]) if free else None, session_id, float(line["start_s"]), float(line["end_s"]), clean_speaker(line.get("speaker") or "S1"),
+                 " ".join(str(line["text"]).split()), float(line.get("confidence") or 1.0)))
+            self.db.conn.execute("INSERT INTO segments_fts(text, title, session_id, segment_id) VALUES (?,?,?,?)",
+                                 (line["text"], session["title"], session_id, cursor.lastrowid))
+            self.db.conn.execute("UPDATE sessions SET edited_at = ? WHERE id = ?", (time.time(), session_id))
+        return {**line, "id": cursor.lastrowid}
+
+    def rename_speaker(self, session_id: str, speaker: str, name: str) -> int:
+        """Give a voice its name in the whole transcript (and in the quotes of its minutes); returns the lines that changed."""
+        name = clean_speaker(name)
+        with self.db.lock:
+            changed = self.db.conn.execute("UPDATE segments SET speaker = ? WHERE session_id = ? AND speaker = ?", (name, session_id, speaker)).rowcount
+            if not changed:
+                raise LookupError(f"Nobody called {speaker!r} speaks in this session.")
+            self.db.conn.execute("UPDATE sessions SET edited_at = ? WHERE id = ?", (time.time(), session_id))
+            row = self.db.conn.execute("SELECT action_items FROM minutes WHERE session_id = ?", (session_id,)).fetchone()
+            if row:
+                items = json.loads(row["action_items"] or "[]")
+                for item in items:
+                    evidence = item.get("evidence") or {}
+                    evidence["speaker"] = "+".join(name if part == speaker else part for part in str(evidence.get("speaker") or "").split("+"))
+                self.db.conn.execute("UPDATE minutes SET action_items = ? WHERE session_id = ?", (json.dumps(items, ensure_ascii=False), session_id))
+        return changed
 
     def delete_segments(self, session_id: str, segment_ids: list[int]) -> int:
         """Remove the given segments of one session (and their search entries); returns how many were removed."""

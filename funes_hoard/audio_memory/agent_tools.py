@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from funes_hoard.hoard_link import agentkit
 from funes_hoard.hoard_link.agentkit import Empty, Tool, ann as _ann
+from funes_hoard.hoard_link.media.subs import to_srt
 
 from .export import FORMATS, hms, render
 from .importer import ALLOWED_EXT, MAX_UPLOAD_BYTES
@@ -19,6 +20,7 @@ from .follow_up import follow_up
 from .minutes import family_view
 from .services import Services
 from .timeparse import TIME_HELP, iso_local, parse_bound
+from .transcript_text import import_transcript
 
 AGENT_INSTRUCTIONS = """Funes Audio records the user's meetings, interviews and voice notes on their own PC and transcribes them locally.
 Quote transcripts as transcripts: automatic speech recognition may contain errors, so never present a line as a verbatim fact and prefer "según la transcripción".
@@ -32,6 +34,7 @@ minutes_get gives the same minutes in a compact shape for other apps (title, dat
 scribe_import_file turns an audio or video file already on this computer into a session (the original is never moved or deleted); with wait_s it waits for the transcript.
 scribe_chapters gives the chapters of a meeting (start time and short title of each topic, written by the global model and cleaned by code: every start is a real transcript line). Quote them as "capítulo" with their time. status "no_model" means no language model is available; "too_short" means under three minutes.
 scribe_requirements reads a transcribed meeting with plain Spanish and English linguistic rules (no model) and sorts what was said into firm commitments, proposals, open questions (with who must answer), decisions and requirements, each with the exact cue, a confidence and the segment to play back. "podríamos", "could", "maybe", "intentaré" and conditionals are proposals, never commitments. format md gives a Markdown report, format commitments gives only the firm commitments in the exchange shape other apps import (proposals come back as rejected, with the reason). scribe_requirement_link ties a requirement or decision to a deliverable or decision id of an engagement (a free external reference; this is not a CRM).
+When the user says who a voice is, name it with scribe_speaker (otros -> Marta); when a line was heard wrong, fix it with scribe_correct (line ids come from scribe_transcript). scribe_import_transcript makes a session from subtitles or from a transcript written elsewhere.
 scribe_echo_check finds microphone lines that are the other side coming back through the speakers (apply=false only lists them; apply=true removes them from the transcript, which cannot be undone except by re-transcribing).
 scribe_bench measures the configured transcription engine on hard recordings (overlapping speech, echo, music, silence) and returns a job; poll scribe_bench_status. It occupies the transcription lane for a minute or two."""
 
@@ -76,6 +79,31 @@ class StartArgs(BaseModel):
 
 class SessionIdArgs(BaseModel):
     session_id: str = Field(..., min_length=1, max_length=64)
+
+
+class LineChange(BaseModel):
+    id: int = Field(..., description="Number of the line (`id` in scribe_transcript)")
+    text: str | None = Field(None, max_length=4000, description="What it really says; empty takes the line out")
+    speaker: str | None = Field(None, max_length=60, description="Who says this line")
+
+
+class CorrectArgs(BaseModel):
+    session_id: str
+    changes: list[LineChange] = Field(..., min_length=1, max_length=500)
+
+
+class SpeakerArgs(BaseModel):
+    session_id: str
+    speaker: str = Field(..., min_length=1, max_length=60, description="The voice as the transcript calls it now (otros, S1, a name)")
+    name: str = Field(..., min_length=1, max_length=60)
+
+
+class ImportTranscriptArgs(BaseModel):
+    text: str = Field(..., min_length=1, max_length=2_000_000, description="SRT, WebVTT or plain text (`[mm:ss] Name: words`, `Name: words` or paragraphs)")
+    title: str = Field("", max_length=200)
+    kind: KindArg = "meeting"
+    started_at: str = Field("", max_length=40, description="When it happened (ISO); now when empty")
+    language: LangArg = "auto"
 
 
 class NoteArgs(BaseModel):
@@ -244,6 +272,7 @@ class TranscribeFileArgs(BaseModel):
 class TranscribeStatusArgs(BaseModel):
     job_id: str = Field(..., min_length=1, max_length=64)
     wait_s: float = Field(0, ge=0, le=150, description="Seconds to wait for the job to finish (max 150).")
+    format: Literal["segments", "srt"] = Field("segments", description="srt: the finished job as SubRip subtitles in `srt`, instead of `segments`.")
 
 
 class TranscribeCancelArgs(BaseModel):
@@ -296,7 +325,7 @@ def run_transcript(svc: Services, a: TranscriptArgs):
     segments = svc.sessions.segments(a.session_id, a.from_s, a.to_s)
     lines, used, next_from = [], 0, None
     for seg in segments:
-        line = {"t": hms(seg["start_s"]), "start_s": seg["start_s"], "end_s": seg["end_s"], "speaker": seg["speaker"], "text": seg["text"], "live": seg["live"]}
+        line = {"id": seg["id"], "t": hms(seg["start_s"]), "start_s": seg["start_s"], "end_s": seg["end_s"], "speaker": seg["speaker"], "text": seg["text"], "live": seg["live"]}
         cost = len(seg["text"]) + 24
         if used + cost > a.max_chars and lines:
             next_from = seg["start_s"]
@@ -333,6 +362,23 @@ def run_stop(svc: Services, a: SessionIdArgs):
     return {"stopped": True, "session": _session_brief(svc, session), "message": "Recording stopped; the final transcription is running in the background. Read it with scribe_transcript when status is done."}
 
 
+def run_correct(svc: Services, a: CorrectArgs):
+    _require(svc, a.session_id)
+    before = svc.sessions.correct_segments(a.session_id, [c.model_dump(exclude_none=True) for c in a.changes])
+    return {"session_id": a.session_id, "changed": len(before), "before": [{k: s[k] for k in ("id", "start_s", "end_s", "speaker", "text")} for s in before]}
+
+
+def run_speaker(svc: Services, a: SpeakerArgs):
+    _require(svc, a.session_id)
+    changed = svc.sessions.rename_speaker(a.session_id, a.speaker, a.name)
+    return {"session_id": a.session_id, "speaker": a.speaker, "name": a.name, "changed": changed}
+
+
+def run_import_transcript(svc: Services, a: ImportTranscriptArgs):
+    session = import_transcript(svc, a.text, title=a.title, kind=a.kind, started_at=a.started_at, language=a.language)
+    return {"session": _session_brief(svc, session), "status": session["status"], "lines": len(svc.sessions.segments(session["id"]))}
+
+
 def run_note(svc: Services, a: NoteArgs):
     _require(svc, a.session_id)
     session, existing = svc.sessions.append_notes_once(a.session_id, a.notes)
@@ -367,7 +413,7 @@ def run_minutes(svc: Services, a: MinutesArgs):
     result = svc.minutes.generate(a.session_id, regenerate=a.regenerate)
     if result.get("minutes"):
         result["minutes"] = _agent_minutes(result["minutes"])
-    return result
+    return {"session_id": a.session_id, **result}
 
 
 def run_minutes_get(svc: Services, a: MinutesGetArgs):
@@ -567,7 +613,10 @@ def run_transcribe_engines(svc: Services, _: Empty):
 
 
 def run_transcribe_status(svc: Services, a: TranscribeStatusArgs):
-    return svc.stt.status(a.job_id, a.wait_s)
+    view = svc.stt.status(a.job_id, a.wait_s)
+    if a.format == "srt" and view.get("status") == "done":
+        view = {**view, "srt": to_srt(view.pop("segments", None) or [], min_duration_s=0.5)}
+    return view
 
 
 def run_transcribe_cancel(svc: Services, a: TranscribeCancelArgs):
@@ -588,6 +637,9 @@ TOOLS: list[Tool] = [
     Tool("scribe_search", "Search every transcript by words, grouped by session. Keywords: cuándo hablamos de, buscar en reuniones.\nFull-text search across every transcript: hits grouped by session with time offset, speaker and a snippet. Best first step for 'when did we talk about X'.\nSinónimos: buscar, hablaron de, cuándo dijimos, salario, presupuesto, mencionaron, en qué reunión, reunión, entrevista, transcripción.", SearchArgs, _ann(True), run_search),
     Tool("scribe_start", "Start recording a new session (only when the user asks now). Keywords: graba, empieza a grabar, reunión.\nStart recording a new session (microphone = 'yo', system audio = 'otros'). Only when the user explicitly asks in the current message; not destructive. Tell the user recording has started and that scribe_stop stops it.\nSinónimos: grabar, empieza a grabar, graba la reunión, graba la entrevista, nota de voz, grabación, llamada.", StartArgs, _ann(False, False, False), run_start),
     Tool("scribe_stop", "Stop the recording in progress; the final transcription runs in the background and replaces the live one.\nSinónimos: parar, detener, deja de grabar, termina la grabación, fin de la reunión.", SessionIdArgs, _ann(False, False, True), run_stop),
+    Tool("scribe_correct", "Correct lines of a transcript: what they say or who says them. Corregir la transcripción.\nChanges the words or the speaker of the given lines (ids come from scribe_transcript); an empty text takes the line out. The answer carries how they were. Search, exports and new minutes use the corrected text; transcribing the session again replaces it.\nSinónimos: corregir transcripción, está mal transcrito, quien habla es, cambiar una frase, error de transcripción.", CorrectArgs, _ann(False, False, True), run_correct),
+    Tool("scribe_speaker", "Give a voice its name in a whole transcript (otros -> Marta). Poner nombre a quien habla.\nRenames one speaker in every line of the session and in the quotes of its minutes. Two voices with the same name become one.\nSinónimos: quién habla, renombrar hablante, ese es, la otra voz es, poner nombre a la voz.", SpeakerArgs, _ann(False, False, True), run_speaker),
+    Tool("scribe_import_transcript", "Create a session from a transcript written elsewhere: SRT, WebVTT or `Name: words` text. Importar una transcripción.\nKeeps times and speakers when the text has them. The session has no sound; it can be searched, summarised into minutes and exported like any other.\nSinónimos: importar transcripción, subtítulos, srt, vtt, transcripción de la llamada, notas de quién dijo qué, chat de la reunión.", ImportTranscriptArgs, _ann(False, False, False), run_import_transcript),
     Tool("scribe_note", "Append text to a session's notes (decisions, action items, a summary the user approved).\nAn identical trailing note is returned with existing=true instead of appended again.\nSinónimos: nota, apunta, añade a las notas, apuntes de la sesión.", NoteArgs, _ann(False, False, True), run_note),
     Tool("scribe_tag", "Add or remove tags on a session (idempotent: existing tags are kept once).\nSinónimos: etiqueta, etiquetar, categoría, marcar, cliente, proyecto.", TagArgs, _ann(False, False, True), run_tag),
     Tool("scribe_export", "Render a session as text, SRT or Markdown (md includes notes and minutes). Exportar.\nReturns the transcript as plain text, SRT subtitles or Markdown; the Markdown also carries the notes and, when they exist, the minutes.\nSinónimos: exportar, subtítulos, markdown, texto, descargar la transcripción, exportar el acta.", ExportArgs, _ann(True), run_export),

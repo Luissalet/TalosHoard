@@ -23,6 +23,7 @@ from typing import Literal
 
 from ..settings import Kind, Language
 from ..store import KINDS
+from ..transcript_text import import_transcript
 from .deps import bounds, require_session, services
 
 router = APIRouter(prefix="/api/sessions")
@@ -212,6 +213,56 @@ def make_minutes(request: Request, session_id: str, body: MinutesBody | None = N
         return {**_with_commitments(svc, session_id, svc.minutes.view(session_id)), "result": result["status"]}
     queued = svc.minutes.schedule(session_id, regenerate=body.regenerate)
     return {**_with_commitments(svc, session_id, svc.minutes.view(session_id)), "queued": queued}
+
+
+class LineBody(BaseModel):
+    id: int
+    text: str | None = Field(None, max_length=4000)
+    speaker: str | None = Field(None, max_length=60)
+
+
+class LinesBody(BaseModel):
+    changes: list[LineBody] = Field(..., min_length=1, max_length=500)
+
+
+class SpeakerBody(BaseModel):
+    speaker: str = Field(..., min_length=1, max_length=60)
+    name: str = Field(..., min_length=1, max_length=60)
+
+
+@router.patch("/{session_id}/segments")
+def correct_lines(request: Request, session_id: str, body: LinesBody):
+    """Correct what some lines say or who says them; an empty text takes the line out."""
+    svc = services(request)
+    require_session(svc, session_id)
+    try:
+        before = svc.sessions.correct_segments(session_id, [c.model_dump(exclude_none=True) for c in body.changes])
+    except (LookupError, ValueError) as error:
+        raise _lookup(error) from error
+    return {"changed": len(before), "before": before, "segments": svc.sessions.segments(session_id)}
+
+
+@router.post("/{session_id}/segments/restore")
+def restore_line(request: Request, session_id: str, line: dict):
+    """Put back a line that was taken out."""
+    svc = services(request)
+    require_session(svc, session_id)
+    try:
+        return {"line": svc.sessions.restore_segment(session_id, line), "segments": svc.sessions.segments(session_id)}
+    except (KeyError, TypeError) as error:
+        raise HTTPException(400, "A line needs start_s, end_s, speaker and text.") from error
+
+
+@router.post("/{session_id}/speakers")
+def rename_speaker(request: Request, session_id: str, body: SpeakerBody):
+    """Give a voice its name in the whole session."""
+    svc = services(request)
+    require_session(svc, session_id)
+    try:
+        changed = svc.sessions.rename_speaker(session_id, body.speaker, body.name)
+    except (LookupError, ValueError) as error:
+        raise _lookup(error) from error
+    return {"changed": changed, "segments": svc.sessions.segments(session_id)}
 
 
 class LinkBody(BaseModel):
@@ -406,6 +457,23 @@ class MeetingImportBody(BaseModel):
     path: str = Field("", max_length=1024)
     session_id: str = Field("", max_length=64)
     title: str = Field("", max_length=200)
+
+
+class TranscriptImportBody(BaseModel):
+    text: str = Field(..., min_length=1, max_length=2_000_000)
+    title: str = Field("", max_length=200)
+    kind: Kind = "meeting"
+    started_at: str = Field("", max_length=40)
+    language: Language = "auto"
+
+
+@import_router.post("/import/transcript", status_code=201)
+def import_written_transcript(request: Request, body: TranscriptImportBody):
+    """A session from subtitles or from a transcript written elsewhere."""
+    try:
+        return import_transcript(services(request), body.text, title=body.title, kind=body.kind, started_at=body.started_at, language=body.language)
+    except (LookupError, ValueError) as error:
+        raise HTTPException(400, str(error)) from error
 
 
 @import_router.post("/import/meeting", status_code=201)
