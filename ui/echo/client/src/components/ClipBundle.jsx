@@ -71,7 +71,7 @@ export default function ClipBundle({ ids, onChange, refreshRevision, openId = nu
     const content = clip.text || (clip.kind === "image" ? T("[Imagen sin texto]", "[Image without text]") : T("[Copia sin texto]", "[Copy without text]"));
     const note = clip.truncated ? `\n[Texto parcial: ${Array.from(clip.text).length} de ${clip.chars} caracteres]` : "";
     const source = [clip.source_app, clip.source_title, stamp(clip)].filter(Boolean).join(", ");
-    return (origins ? `${index + 1}. ${clip.label || KIND_LABEL[clip.kind] || clip.kind} · #${clip.id}\n${source}\n\n` : "") + content + note;
+    return (origins ? `${index + 1}. ${clip.label || KIND_LABEL[clip.kind] || clip.kind}\n${source}\n\n` : "") + content + note;
   }).join(separator);
 
   async function load() {
