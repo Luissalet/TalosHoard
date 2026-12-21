@@ -25,7 +25,7 @@ def talos(tmp_path, quiet_engines):  # noqa: F811
             assert c.put(f"/api/modules/{key}", json={"enabled": True}).status_code == 200
         c.svc = app.state.modules["audio"].app.state.services
         c.svc.minutes.after_transcription = c.svc.chapters.after_transcription = lambda session_id: None
-        c.tool = lambda name, **args: c.post("/api/agent/call", json={"name": name, "arguments": args}, headers={"Authorization": "Bearer " + app.state.token}).json()
+        c.tool = lambda _tool, **args: c.post("/api/agent/call", json={"name": _tool, "arguments": args}, headers={"Authorization": "Bearer " + app.state.token}).json()
         yield c
 
 
