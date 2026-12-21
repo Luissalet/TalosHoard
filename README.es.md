@@ -71,10 +71,24 @@ Abrir por URI: el manifiesto declara `x-family.open`, así que el hub abre un ac
 
 Python 3.11+; se requiere Windows para la captura de escritorio y las integraciones del sistema.
 
+Windows:
+
 ```powershell
+git clone https://github.com/Luissalet/TalosHoard.git
+cd TalosHoard
 python -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements.txt
-.venv\Scripts\python.exe -m talos_hoard --no-browser
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m talos_hoard   # http://127.0.0.1:5220
+```
+
+Linux y macOS:
+
+```sh
+git clone https://github.com/Luissalet/TalosHoard.git
+cd TalosHoard
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m talos_hoard   # http://127.0.0.1:5220
 ```
 
 Abre `http://127.0.0.1:5220`. `Start.cmd` prepara el entorno si hace falta. El servidor nunca abre una ventana por su cuenta; el Hoard Hub lee `faustus-plugin.json` para el lanzamiento explícito y el acceso MCP.

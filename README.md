@@ -74,10 +74,24 @@ Open by URI: the manifest declares `x-family.open`, so the hub opens final minut
 
 Python 3.11+; Windows is required for desktop capture and system integrations.
 
+Windows:
+
 ```powershell
+git clone https://github.com/Luissalet/TalosHoard.git
+cd TalosHoard
 python -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements.txt
-.venv\Scripts\python.exe -m talos_hoard --no-browser
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m talos_hoard   # http://127.0.0.1:5220
+```
+
+Linux and macOS:
+
+```sh
+git clone https://github.com/Luissalet/TalosHoard.git
+cd TalosHoard
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m talos_hoard   # http://127.0.0.1:5220
 ```
 
 Open `http://127.0.0.1:5220`. `Start.cmd` sets up the environment if needed. The server never opens a window automatically; the Hoard Hub reads `faustus-plugin.json` for explicit launch and MCP access.
