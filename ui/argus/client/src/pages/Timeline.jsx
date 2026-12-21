@@ -17,7 +17,7 @@ function Strip({ sessions, current, onPick }) {
   const marks = [];
   for (let at = Math.ceil(from / step) * step; at < to; at += step) marks.push(at);
   return (
-    <div className="s-tira" aria-label={T("El día", "The day")}>
+    <div className="s-tira" data-look="data" aria-label={T("El día", "The day")}>
       <div>
         {sessions.map((s) => {
           const width = ((seconds(s.end) - seconds(s.start)) / span) * 100;

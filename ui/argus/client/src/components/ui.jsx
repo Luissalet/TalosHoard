@@ -27,7 +27,7 @@ export function Banner({ status, onPause, onResume, onPrivate }) {
     <div className={`banner banner-${state}`} role="status" aria-live="polite">
       <span className="dot" aria-hidden="true" />
       <span>{STATE_LABEL[state]}</span>
-      <span className="h-sub h-crece h-corta">{detail}</span>
+      <span className="h-sub h-crece h-corta" title={detail}>{detail}</span>
       {state === "watching" && <button type="button" className="h-btn h-btn-0 h-btn-s" onClick={() => onPrivate(true)}>{T("Modo privado", "Private mode")}</button>}
       {state === "watching" && <button type="button" className="h-btn h-btn-s" onClick={onPause}>{T("Pausar", "Pause")}</button>}
       {state === "paused" && <button type="button" className="h-btn h-btn-1 h-btn-s" onClick={onResume}>{T("Reanudar", "Resume")}</button>}

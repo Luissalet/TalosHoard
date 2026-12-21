@@ -319,3 +319,29 @@ def explain(item: dict[str, Any], name: str, port: Optional[int], now: float) ->
     for action in restarts[-3:]:
         sentences.append(f"Restart attempt at {clock(action['ts'])} ({action.get('trigger', 'manual')}, {action.get('method', '?')}): {'ok' if action.get('ok') else 'failed'} — {action.get('detail', '')}".rstrip(" —"))
     return sentences
+
+
+STATES_ES = {"up": "en marcha", "down": "caído", "degraded": "a medias", "foreign": "ocupado por otro", "never_seen": "sin ver", "unknown": "desconocido"}
+
+
+def explain_es(item: dict[str, Any], name: str, port: Optional[int], now: float) -> list[str]:
+    """The same account for a reader in Spanish; the parts that are evidence (causes, log lines) stay as they were written."""
+    ctx = item.get("context") or {}
+    where = f" (puerto {port})" if port else ""
+    lasted = duration((item.get("closed_at") or now) - item["opened_at"])
+    out = []
+    if item["kind"] == "job":
+        job = ctx.get("job") or {}
+        out.append(f"Falló el trabajo «{job.get('title') or '?'}» de {name} el {clock(item['opened_at'])}" + (f": {job['error']}" if job.get("error") else "."))
+        if job.get("failures", 1) > 1:
+            out.append(f"Ha fallado {job['failures']} veces; la causa es la de la última.")
+        out.append(f"Se cerró el {clock(item['closed_at'])}, después de {lasted}." if item.get("closed_at") else f"Sigue abierto ({lasted}); se cierra cuando termine otro trabajo igual o a las 24 horas.")
+        return out
+    if item["kind"] == "restart":
+        out.append(f"{name}{where} se reinició el {clock(item['opened_at'])}: {item['detail']}.")
+    else:
+        state = lambda key: STATES_ES.get(str(key), str(key))  # noqa: E731
+        out.append(f"{name}{where} pasó a {state(item['to_state'])} el {clock(item['opened_at'])} (estaba {state(item['from_state'])}; {item['detail'] or 'sin respuesta'}).")
+        out.append(f"Volvió el {clock(item['closed_at'])}, después de {lasted}." if item.get("closed_at") else f"Sigue caído ({lasted}).")
+    out += [cause["text"] for cause in (ctx.get("causes") or [])[2:5] if cause["weight"] > 0]
+    return out

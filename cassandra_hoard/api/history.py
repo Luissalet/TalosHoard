@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 
 from .. import views
 from ..audit import secrets_audit
-from ..incidents import explain
+from ..incidents import explain, explain_es
 from ..incident_timeline import incident_timeline
 from ..times import iso
 from .deps import services
@@ -18,7 +18,7 @@ router = APIRouter(prefix="/api")
 
 
 @router.get("/incidents")
-def incidents(request: Request, since: Optional[str] = None, until: Optional[str] = None, at: Optional[str] = None,
+def incidents(request: Request, lang: str = "en", since: Optional[str] = None, until: Optional[str] = None, at: Optional[str] = None,
               window_min: float = Query(15, ge=1, le=1440), service: Optional[str] = None, open_only: bool = False,
               limit: int = Query(100, ge=1, le=1000)):
     svc = services(request)
@@ -28,19 +28,19 @@ def incidents(request: Request, since: Optional[str] = None, until: Optional[str
     now = svc.clock()
     for item in items:
         item["name"] = svc.name_of(item["service"])
-        item["explanation"] = explain(item, item["name"], None, now)
+        item["explanation"] = (explain_es if lang == "es" else explain)(item, item["name"], None, now)
     return {"since": iso(start), "until": iso(end), "incidents": items}
 
 
 @router.get("/incidents/{incident_id}")
-def incident(request: Request, incident_id: int):
+def incident(request: Request, incident_id: int, lang: str = "en"):
     svc = services(request)
     item = svc.incidents.get(incident_id)
     if item is None:
         raise HTTPException(404, "Incident not found.")
     service = svc.registry.get(item["service"])
     item["name"] = svc.name_of(item["service"])
-    item["explanation"] = explain(item, item["name"], service.port if service else None, svc.clock())
+    item["explanation"] = (explain_es if lang == "es" else explain)(item, item["name"], service.port if service else None, svc.clock())
     item["timeline"] = incident_timeline(item)
     return item
 

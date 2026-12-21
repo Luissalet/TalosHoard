@@ -4,12 +4,45 @@ import { useEditorSnapshot, useTurnRefresh } from "../copilot.js";
 import { changedFields } from "../copilot-context.js";
 import { useApp } from "../App.jsx";
 import { StatusChip } from "../components/ui.jsx";
-import { fmtDateTime, fmtDuration, KIND_LABEL } from "../format.js";
+import { fmtClock, fmtDateTime, fmtDue, fmtDuration, KIND_LABEL, speakerName } from "../format.js";
 import { T, useActions } from "../say.js";
 
 const SOUND = ".wav,.mp3,.m4a,.ogg,.opus,.flac,.mp4,.webm,.mkv,.aac,.mov";
 const WRITTEN = /\.(srt|vtt|txt)$/i;
 const uriOf = (id) => `hoard://talos/recording/${id}`;
+
+/** What a session holds, to read without opening it: its sound, the minutes, the screen and the first words. */
+function Look({ session }) {
+  const sound = useRef(null);
+  const [blocks, setBlocks] = useState([]);
+  const [minutes, setMinutes] = useState(null);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/family/things/preview?uri=${encodeURIComponent(uriOf(session.id))}`).then((r) => (r.ok ? r.json() : { blocks: [] })).then((found) => live && setBlocks(found.blocks)).catch(() => {});
+    api.minutes(session.id).then((r) => live && setMinutes(r.minutes)).catch(() => {});
+    return () => { live = false; };
+  }, [session.id]);
+  const audio = blocks.find((b) => b.as === "audio");
+  const pictures = blocks.find((b) => b.as === "gallery")?.images || [];
+  useEffect(() => { if (audio && sound.current) sound.current.data = { title: session.title, type: "audio", blocks: [audio] }; }, [audio]); // eslint-disable-line react-hooks/exhaustive-deps
+  const said = audio?.lines?.slice(0, 12) || [];
+  return (
+    <>
+      {audio && <hoard-preview ref={sound} />}
+      {minutes && (
+        <div className="a-cuerpo">
+          <h3>{T("Resumen", "Summary")}</h3>
+          {minutes.summary.split("\n").filter(Boolean).map((line, i) => <p key={i}>{line}</p>)}
+          {minutes.action_items.length > 0 && <h3>{T("Acuerdos", "Agreements")}</h3>}
+          <ul>{minutes.action_items.map((item) => <li key={item.id} data-done={item.outcome || undefined}><span className="a-texto">{item.action}</span><span className="h-sub">{[speakerName(item.owner), fmtDue(item)].filter(Boolean).join(", ")}</span></li>)}</ul>
+        </div>
+      )}
+      {pictures.length > 0 && <div className="a-fotos">{pictures.map((image) => <img key={image.src} src={image.src} alt={image.alt} title={image.alt} loading="lazy" />)}</div>}
+      {!minutes && said.map((line, i) => <p key={i}><span className="h-sub num">{fmtClock(line.at)}</span> {line.who && <b>{line.who}</b>} {line.text}</p>)}
+      {session.notes && <><h3>{T("Notas", "Notes")}</h3><p className="a-nota">{session.notes}</p></>}
+    </>
+  );
+}
 
 export default function Sesiones() {
   const { status, act } = useApp();
@@ -146,7 +179,7 @@ export default function Sesiones() {
         {current && (
           <aside className="a-lado">
             <div className="a-orden"><b className="h-crece h-corta">{current.title}</b><a className="h-btn h-btn-s" href={`#/sesiones/${current.id}`}>{T("Abrir", "Open")}</a></div>
-            <div className="h-rueda a-vista">{current.status === "done" ? <hoard-preview key={`${current.id}${current.edited_at || ""}`} uri={uriOf(current.id)} /> : <StatusChip status={current.status} />}</div>
+            <div className="h-rueda a-vista">{current.status === "done" ? <Look key={`${current.id}${current.edited_at || ""}`} session={current} /> : <StatusChip status={current.status} />}</div>
           </aside>
         )}
       </div>

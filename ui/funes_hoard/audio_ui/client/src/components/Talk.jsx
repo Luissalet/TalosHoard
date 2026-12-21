@@ -65,7 +65,7 @@ export default function Talk({ segments, chapters, time = null, playing = false,
   const names = [...new Set(segments.map((s) => s.speaker))];
   const pending = [...(chapters || [])];
   return (
-    <div className="a-habla h-rueda" ref={box}>
+    <div className="a-habla h-rueda" ref={box} data-look="content">
       {segments.map((line, i) => {
         const heads = [];
         while (pending.length && pending[0].start_s <= line.start_s + 0.01) heads.push(pending.shift());

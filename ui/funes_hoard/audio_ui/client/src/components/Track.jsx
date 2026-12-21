@@ -199,7 +199,7 @@ export default function Track({ ref, sessionId, session, segments, chapters, cha
         <div className="a-pistas" role="slider" tabIndex={0} aria-label={T("Posición", "Position")} aria-valuemin={0} aria-valuemax={Math.round(total)} aria-valuenow={Math.round(now)} aria-valuetext={fmtClock(now)}
           onKeyDown={(e) => { const by = { ArrowLeft: -5, ArrowRight: 5 }[e.key]; if (by) { e.preventDefault(); seek(now + by); } }}>
           {chapters?.length > 0 && (
-            <div className="a-capitulos">
+            <div className="a-capitulos" data-look="data">
               {chapters.map((c, i) => {
                 const from = i ? c.start_s : 0;
                 const to = chapters[i + 1]?.start_s ?? total;
@@ -209,7 +209,7 @@ export default function Track({ ref, sessionId, session, segments, chapters, cha
           )}
           {voices.map((v) => <Lane key={v.id} peaks={peaks} lines={v.lines} total={total} height={height} />)}
           {windows.length > 0 && (
-            <div className="a-tira">
+            <div className="a-tira" data-look="data">
               {windows.map((w) => (
                 <button key={w.at} type="button" style={width(w.at, w.to)} title={`${fmtClock(w.at)} ${w.title || w.app}`} aria-current={w === front ? "true" : undefined} onClick={() => seek(w.at)} onDoubleClick={() => w.frame && look(w)}>
                   {w.frame && <img src={api.screenUrl(sessionId, w.frame, true)} alt="" loading="lazy" />}<span>{w.title || w.app}</span>
@@ -218,7 +218,7 @@ export default function Track({ ref, sessionId, session, segments, chapters, cha
             </div>
           )}
           {marks.length > 0 && (
-            <div className="a-marcas">
+            <div className="a-marcas" data-look="data">
               {marks.map((m, i) => (
                 <button key={`${m.what}${m.at}${m.id || m.name}`} type="button" style={{ left: `${(m.at / total) * 100}%`, maxWidth: `${(((marks[i + 1]?.at ?? total) - m.at) / total) * 100}%` }} title={`${fmtClock(m.at)} ${m.text || m.path}`} onClick={() => show(m)}
                   {...(m.uri ? { "data-hoard-thing": m.uri, "data-hoard-type": m.kind === "image" ? "image" : "text", "data-hoard-title": m.text } : {})}>
