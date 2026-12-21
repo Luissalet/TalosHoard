@@ -31,7 +31,7 @@ function Chart({ gpu, since, until, t, lang }) {
         <line key={p} x1="0" x2={W} y1={y(p)} y2={y(p)} stroke="#ffffff10" />
       ))}
       <path d={area} fill="var(--accent)" fillOpacity="0.35" stroke="var(--accent)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
-      {util && <path d={util} fill="none" stroke="var(--gold)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />}
+      {util && <path d={util} fill="none" stroke="var(--hoard-tinta-2)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />}
       {gpu.peak_mem && <circle cx={x(gpu.peak_mem.ts)} cy={y(gpu.peak_mem.mem_pct)} r="4" fill="var(--danger)"><title>{`${t("peak")} ${gpu.peak_mem.mem_pct}% · ${clock(gpu.peak_mem.ts, lang)}`}</title></circle>}
       {ticks.map((ts, i) => (
         <text key={i} x={Math.min(W - 60, Math.max(0, x(ts) - 30))} y={H + 16} fill="var(--muted)" fontSize="12">{clock(ts, lang).slice(-8, -3)}</text>
@@ -68,7 +68,7 @@ export default function Gpu() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[22px] font-semibold">{t("nav_gpu")}</h1>
+        <h1 className="c-titulo">{t("nav_gpu")}</h1>
         <div className="flex gap-1" role="group" aria-label={t("range")}>
           {RANGES.map(([label, hours]) => (
             <button key={label} type="button" className={`btn btn-sm ${range === hours ? "btn-primary" : ""}`} aria-pressed={range === hours} onClick={() => setRange(hours)}>
@@ -79,7 +79,7 @@ export default function Gpu() {
       </div>
       <div className="help flex gap-4 text-[12px]">
         <span><span className="dot mr-1" style={{ background: "var(--accent)" }} />{t("mem")} (%)</span>
-        <span><span className="dot mr-1" style={{ background: "var(--gold)" }} />{t("util")} (%)</span>
+        <span><span className="dot mr-1" style={{ background: "var(--hoard-tinta-2)" }} />{t("util")} (%)</span>
       </div>
       {data && data.gpus.length === 0 && <Empty>{t("no_gpu_samples")}</Empty>}
       {data && window_ && data.gpus.map((gpu) => (

@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./hoard-theme.css";
+@import "./clip.css";
 
 .clip-bundle { border-block: 1px solid var(--line); padding-block: 16px; }
 .clip-bundle-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }

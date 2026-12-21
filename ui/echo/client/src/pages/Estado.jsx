@@ -2,8 +2,9 @@ import React, { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { setRefreshHandler } from "../copilot-context.js";
 import { useApp } from "../App.jsx";
-import { PageHeader, StatTile, Switch } from "../components/ui.jsx";
+import { PageHeader } from "../components/ui.jsx";
 import { bytes, when } from "../format.js";
+import { T } from "../say.js";
 import { captureState } from "../components/capture-state.js";
 
 export default function Estado() {
@@ -29,62 +30,30 @@ export default function Estado() {
 
   async function purge() {
     if (!before) return;
-    if (!window.confirm(`¿Purgar permanentemente todo lo no fijado anterior a ${before}? Esta acción no se puede deshacer.`)) return;
+    if (!window.confirm(T(`¿Borrar para siempre todo lo no fijado anterior al ${new Date(before).toLocaleString()}?`, `Delete for good everything not pinned before ${new Date(before).toLocaleString()}?`))) return;
     const iso = new Date(before).toISOString();
     const result = await act(() => api.purgeBefore(iso));
-    notify(`Purgadas ${result.deleted} copias.`);
+    notify(T(`${result.deleted} copias borradas.`, `${result.deleted} copies deleted.`));
     setBefore("");
   }
 
   if (!status) return null;
 
+  const row = (name, value) => <div className="e-dato"><span>{name}</span><span className="num">{value}</span></div>;
   return (
-    <div>
-      <PageHeader title="Estado" description="Vigilancia del portapapeles, contadores y limpieza." />
-
-      <div className="panel-white mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="font-semibold">{captureState(status).label}</div>
-          <div className="help mt-1">
-            Backend: {status.backend}. Última copia: {when(status.last_capture_at)}.
-          </div>
-          {!status.watching && !status.paused && <p className="help mt-2">Quitar la pausa no inicia la captura si está detenida.</p>}
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="help">Pausa de captura</span>
-          <Switch checked={status.paused} onChange={togglePause} label="Pausa de captura" />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatTile label="Copias" value={status.clips_count} />
-        <StatTile label="Fijadas" value={status.pinned_count} />
-        <StatTile label="Ocultas" value={status.sensitive_count} />
-        <StatTile label="Imágenes" value={bytes(status.images_bytes)} />
-      </div>
-
-      <div className="panel-white mt-5">
-        <div className="help">Retención</div>
-        <p className="mt-1">
-          Se conserva todo <span className="num font-semibold">{status.retention_days}</span> días (lo fijado no caduca nunca);
-          como máximo <span className="num font-semibold">{status.max_clips}</span> copias guardadas; imágenes hasta{" "}
-          <span className="num font-semibold">{status.max_image_mb}</span> MB en total.
-        </p>
-      </div>
-
-      <div className="panel-white mt-5">
-        <div className="help">Aplicaciones excluidas</div>
-        <p className="mt-1">{status.exclude_apps.length ? status.exclude_apps.join(", ") : "Ninguna"}</p>
-      </div>
-
-      <div className="panel-white mt-5">
-        <div className="label">Purgar anteriores a…</div>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <input type="datetime-local" className="field w-auto" value={before} onChange={(e) => setBefore(e.target.value)} />
-          <button type="button" className="btn btn-danger" onClick={purge} disabled={!before}>Purgar</button>
-        </div>
-        <p className="help mt-2">Elimina permanentemente lo no fijado anterior a esa fecha. No se puede deshacer.</p>
-      </div>
+    <div className="e-estado">
+      <PageHeader title={T("Estado", "Status")} />
+      <label className="e-dato"><span>{T("Captura", "Capture")}</span><span><b>{captureState(status).label}</b> <input type="checkbox" role="switch" className="h-int" checked={!status.paused} onChange={togglePause} aria-label={T("Guardar lo que se copia", "Keep what is copied")} /></span></label>
+      {row(T("Última copia", "Last copy"), when(status.last_capture_at))}
+      {row(T("Copias", "Copies"), status.clips_count)}
+      {row(T("Fijadas", "Pinned"), status.pinned_count)}
+      {row(T("Ocultas", "Hidden"), status.sensitive_count)}
+      {row(T("Imágenes", "Images"), bytes(status.images_bytes))}
+      {row(T("Se guarda", "Kept for"), T(`${status.retention_days} días, ${status.max_clips} copias y ${status.max_image_mb} MB de imágenes como mucho; lo fijado, siempre`, `${status.retention_days} days, ${status.max_clips} copies and ${status.max_image_mb} MB of images at most; what is pinned, always`))}
+      {row(T("Aplicaciones excluidas", "Excluded applications"), status.exclude_apps.length ? status.exclude_apps.join(", ") : T("Ninguna", "None"))}
+      {row(T("Lectura", "Read with"), status.backend)}
+      <div className="e-dato"><span>{T("Borrar lo anterior a", "Delete everything before")}</span>
+        <span><input type="datetime-local" className="h-campo" value={before} onChange={(e) => setBefore(e.target.value)} aria-label={T("Fecha", "Date")} /> <button type="button" className="h-btn h-btn-x" onClick={purge} disabled={!before}>{T("Borrar", "Delete")}</button></span></div>
     </div>
   );
 }

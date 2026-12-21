@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
 import { fmtDateTime, fmtDuration } from "../format.js";
+import { T } from "../say.js";
 import { useCopilotRefresh } from "../copilot-view.js";
 
 // Text layer over the image: every OCR block is a transparent, selectable span.
@@ -102,20 +103,20 @@ export default function FrameViewer({ frameId, onClose, onNavigate }) {
       <div className="flex max-h-[calc(100dvh-24px)] flex-col">
         <header className="flex flex-wrap items-center gap-3 border-b px-4 py-3" style={{ borderColor: "var(--line)" }}>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[15px] font-semibold">{frame ? frame.window_title || "(sin título de ventana)" : "Cargando…"}</div>
+            <div className="truncate text-[15px] font-semibold">{frame ? frame.window_title || T("Sin título", "Untitled") : T("Cargando", "Loading")}</div>
             {frame && (
               <div className="help">
-                {frame.origin === "import" ? `Archivo importado · ${frame.time_basis === "file_mtime" ? "fecha del archivo" : "fecha indicada"}: ${fmtDateTime(frame.captured_at)}` : <>{frame.app || "app desconocida"} · {fmtDateTime(frame.captured_at)} · {fmtDuration(frame.duration_s)} en pantalla · monitor {frame.monitor}</>}
+                {frame.origin === "import" ? `${T("Archivo importado", "Imported file")}, ${frame.time_basis === "file_mtime" ? T("fecha del archivo", "date of the file") : T("fecha indicada", "date given")} ${fmtDateTime(frame.captured_at)}` : [frame.app, fmtDateTime(frame.captured_at), fmtDuration(frame.duration_s), frame.monitor > 1 && `monitor ${frame.monitor}`].filter(Boolean).join(", ")}
                 {frame.ocr_status !== "done" && <span className="chip chip-warn ml-2">OCR: {frame.ocr_status}</span>}
               </div>
             )}
           </div>
           <div className="flex max-w-full flex-wrap items-center gap-2">
-            <button type="button" className="btn btn-sm" disabled={!frame || !status?.visual?.active} onClick={() => findSimilar(frame.id)} title={status?.visual?.active ? "Busca otros momentos en los que la pantalla se veía parecida a esta" : "Requiere la búsqueda visual activa (Ajustes)"}>Buscar parecidas</button>
-            <button type="button" className="btn btn-sm" disabled={!frame || savingPin} onClick={togglePin} aria-pressed={Boolean(frame?.pinned)} title="Las capturas fijadas se conservan durante la limpieza automática">{frame?.pinned ? "★ Fijada" : "☆ Fijar"}</button>
-            <button type="button" className="btn btn-sm" disabled={!frame?.prev} onClick={() => onNavigate(frame.prev)} aria-label="Captura anterior">← Anterior</button>
-            <button type="button" className="btn btn-sm" disabled={!frame?.next} onClick={() => onNavigate(frame.next)} aria-label="Captura siguiente">Siguiente →</button>
-            <button type="button" className="btn btn-sm" onClick={onClose} aria-label="Cerrar">Cerrar</button>
+            <button type="button" className="btn btn-sm" disabled={!frame || !status?.visual?.active} onClick={() => findSimilar(frame.id)} title={status?.visual?.active ? "Busca otros momentos en los que la pantalla se veía parecida a esta" : "Requiere la búsqueda visual activa (Ajustes)"}>{T("Parecidas", "Similar")}</button>
+            <button type="button" className="btn btn-sm" disabled={!frame || savingPin} onClick={togglePin} aria-pressed={Boolean(frame?.pinned)} title="Las capturas fijadas se conservan durante la limpieza automática">{frame?.pinned ? T("Fijada", "Pinned") : T("Fijar", "Pin")}</button>
+            <button type="button" className="btn btn-sm" disabled={!frame?.prev} onClick={() => onNavigate(frame.prev)} aria-label="Captura anterior">{T("Anterior", "Previous")}</button>
+            <button type="button" className="btn btn-sm" disabled={!frame?.next} onClick={() => onNavigate(frame.next)} aria-label="Captura siguiente">{T("Siguiente", "Next")}</button>
+            <button type="button" className="btn btn-sm" onClick={onClose} aria-label="Cerrar">{T("Cerrar", "Close")}</button>
           </div>
         </header>
         {error && <p className="p-4" style={{ color: "var(--danger-ink)" }}>{error}</p>}
@@ -129,14 +130,14 @@ export default function FrameViewer({ frameId, onClose, onNavigate }) {
             </div>
             <aside className="flex min-h-0 flex-col border-t md:border-l md:border-t-0" style={{ borderColor: "var(--line)" }}>
               <div className="flex flex-wrap items-center gap-2 px-4 py-2" style={{ borderBottom: "1px solid var(--line)" }}>
-                <span className="whitespace-nowrap text-[12px] font-semibold">Texto OCR</span>
-                <span className="help whitespace-nowrap">({frame.blocks?.length || 0} bloques{frame.ocr_ms ? `, ${frame.ocr_ms} ms` : ""})</span>
+                <b className="whitespace-nowrap">{T("Texto", "Text")}</b>
+                <span className="help whitespace-nowrap">{frame.blocks?.length || 0} {T("bloques", "blocks")}{frame.ocr_ms ? `, ${frame.ocr_ms} ms` : ""}</span>
                 <span className="flex-1" />
-                <button type="button" className="btn-link whitespace-nowrap text-[12px]" onClick={() => setShowBoxes((v) => !v)}>{showBoxes ? "Ocultar cajas" : "Ver cajas"}</button>
-                <button type="button" className="btn-link text-[12px]" onClick={copy}>{copied ? "Copiado" : "Copiar"}</button>
+                <button type="button" className="btn-link whitespace-nowrap text-[12px]" onClick={() => setShowBoxes((v) => !v)}>{showBoxes ? T("Ocultar cajas", "Hide boxes") : T("Ver cajas", "Show boxes")}</button>
+                <button type="button" className="btn-link text-[12px]" onClick={copy}>{copied ? T("Copiado", "Copied") : T("Copiar", "Copy")}</button>
               </div>
               <pre className="min-h-[120px] flex-1 overflow-auto whitespace-pre-wrap px-4 py-3 text-[12px] leading-[1.6]" style={{ fontFamily: "inherit", margin: 0 }}>
-                {frame.text || (frame.ocr_status === "pending" ? "Pendiente de OCR…" : "Sin texto reconocido.")}
+                {frame.text || (frame.ocr_status === "pending" ? T("El texto se está leyendo", "The text is being read") : T("Sin texto", "No text"))}
               </pre>
             </aside>
           </div>

@@ -1,0 +1,23 @@
+/* Screen: the day as a strip, its windows and the capture on view. The shared vocabulary comes from /static/frame.css. */
+.s-dia{flex:1;min-height:0;display:flex;flex-direction:column}
+.s-dia .h-herr>.h-campo{width:138px}.s-dia .h-herr>.h-sel{width:auto;max-width:210px}
+.s-tira{flex:none;padding:8px 12px 0;border-bottom:1px solid var(--hoard-linea);background:var(--hoard-alza)}
+.s-tira>div{position:relative;height:44px;background:var(--hoard-pozo);border-radius:2px;overflow:hidden}
+.s-tira button{position:absolute;top:0;bottom:0;min-width:2px;display:flex;align-items:center;gap:6px;padding:0;border:0;border-right:1px solid var(--hoard-alza);background:var(--hoard-tecla);color:var(--hoard-tinta-2);font-size:var(--hoard-f0);overflow:hidden;cursor:pointer}
+.s-tira button:hover{background:var(--hoard-tecla-alta)}.s-tira button[aria-current=true]{box-shadow:inset 0 -3px 0 var(--hoard-acento);color:var(--hoard-tinta)}
+.s-tira img{height:100%;aspect-ratio:16/9;object-fit:cover;opacity:.75;flex:none}.s-tira button:is(:hover,[aria-current=true]) img{opacity:1}.s-tira button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.s-tira>.num{height:18px;background:none;border-radius:0}.s-tira>.num span{position:absolute;top:2px;padding-left:4px;border-left:1px solid var(--hoard-tinta-off);font-size:10.5px;line-height:13px;color:var(--hoard-tinta-3)}
+.s-dos{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 460px}
+.s-dos .h-tabla{table-layout:fixed}.s-dos th:first-child{width:58px}.s-dos th:nth-child(4){width:80px}.s-c3{width:130px}.s-c5{width:76px}
+.s-dos td{color:var(--hoard-tinta-2)}.s-dos td>span{display:flex;align-items:center;gap:9px}.s-dos td b{font-weight:500;color:var(--hoard-tinta);overflow:hidden;text-overflow:ellipsis}
+.s-dos td img{width:36px;height:20px;object-fit:cover;border-radius:2px;flex:none;box-shadow:0 0 0 1px var(--hoard-borde)}
+.s-lado{border-left:1px solid var(--hoard-linea);background:var(--hoard-alza);padding:12px 14px 60px}
+.s-imagen{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in}.s-imagen img{display:block;width:100%;border-radius:3px;box-shadow:0 0 0 1px var(--hoard-borde)}
+.s-recorre{width:100%;margin-top:8px}.s-acciones{display:flex;align-items:center;gap:4px;height:36px;color:var(--hoard-tinta-2)}
+.s-lado h2{margin:8px 0 0;overflow-wrap:anywhere}.s-lado p{margin:2px 0 0}
+.s-fotos{display:flex;flex-wrap:wrap;gap:4px;margin-top:12px}.s-fotos button{padding:0;border:0;background:none;cursor:pointer}.s-fotos img{display:block;width:66px;height:37px;object-fit:cover;border-radius:2px;opacity:.7}.s-fotos button[aria-current=true] img{opacity:1;box-shadow:0 0 0 1.5px var(--hoard-acento)}
+.s-texto{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--hoard-linea-suave);white-space:pre-wrap;overflow-wrap:anywhere;font:400 var(--hoard-f1)/18px var(--hoard-sans);color:var(--hoard-tinta-2)}
+.thumb{border:0;border-radius:3px;box-shadow:0 0 0 1px var(--hoard-borde)}.frame-card{padding:0;border:0;background:none}.frame-card:hover{background:none}.frame-card:hover .thumb{box-shadow:0 0 0 1px var(--hoard-tinta-3)}.frame-card[aria-current=true]{box-shadow:none}.frame-card[aria-current=true] .thumb{box-shadow:0 0 0 2px var(--hoard-acento)}
+.ocr-block::selection{background:rgba(236,184,79,.4);color:transparent}.ocr-block:hover{outline:1px solid var(--hoard-acento)}.show-boxes .ocr-block{outline:1px dashed var(--hoard-acento)}
+@media (max-width:1240px){.s-dos{grid-template-columns:minmax(0,1fr) 340px}.s-c3{display:none}}
+@media (max-width:760px){.s-dia .h-herr{flex-wrap:wrap;padding:6px 12px}.s-dia .h-herr>.h-campo{flex:1}.s-dia .h-herr>.h-sel{flex:1 1 40%;max-width:none}.s-dia .h-herr>.h-crece{display:none}.s-dos{display:block;overflow:auto}.s-dos>.h-rueda{overflow:visible}.s-c5{display:none}.s-tira button span{display:none}}

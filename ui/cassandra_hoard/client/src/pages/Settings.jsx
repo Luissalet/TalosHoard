@@ -146,7 +146,7 @@ export default function Settings() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-[22px] font-semibold">{t("services_title")}</h1>
+      <h1 className="c-titulo">{t("services_title")}</h1>
       <p className="help max-w-3xl">{t("services_help")}</p>
       {status && !status.auto_restart && <div className="panel" style={{ borderColor: "#e0a43a88" }}>{t("auto_restart_off")}</div>}
       <section className="panel p-0">

@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { api } from "./api.js";
 import { initialLang, makeT, saveLang } from "./i18n.js";
 import { useCopilotRefresh } from "./copilot-view.js";
+import { notice } from "./say.js";
 import Panel from "./pages/Panel.jsx";
 import Incidents from "./pages/Incidents.jsx";
 import Gpu from "./pages/Gpu.jsx";
@@ -11,7 +12,7 @@ import Settings from "./pages/Settings.jsx";
 
 const PAGES = [
   { path: "panel", key: "nav_panel", icon: "M3 12h4l3-8 4 16 3-8h4", component: Panel },
-  { path: "incidents", key: "nav_incidents", icon: "M12 3l9 16H3zM12 10v4M12 17h.01", component: Incidents },
+  { path: "incidents", key: "nav_incidents", icon: "M12 3l9 16H3zM12 10v4M12 17h.01", component: Incidents, wide: true },
   { path: "gpu", key: "nav_gpu", icon: "M4 7h16v10H4zM8 7V4M16 7V4M8 20v-3M16 20v-3", component: Gpu },
   { path: "logs", key: "nav_logs", icon: "M5 5h14M5 10h14M5 15h9M5 20h6", component: Logs },
   { path: "audit", key: "nav_audit", icon: "M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7zM9 12l2 2 4-4", component: Audit },
@@ -23,7 +24,7 @@ export const useApp = () => useContext(AppContext);
 
 function useHashRoute() {
   const read = () => {
-    const [path, qs] = window.location.hash.replace(/^#\/?/, "").split("?");
+    const [path, qs] = window.location.hash.replace(/^#\/?sites\/([^/?]+)/, "#/panel?site=$1").replace(/^#\/?sites\b/, "#/panel").replace(/^#\/?/, "").split("?");
     const parts = path.split("/");
     return { page: parts[0] || "panel", param: parts[1] || null, query: new URLSearchParams(qs || "") };
   };
@@ -87,22 +88,22 @@ export default function App() {
   // The assistant finished a turn: reload the status (every page reloads itself the same way); typed fields stay.
   useCopilotRefresh(refresh);
 
+  const notify = useCallback((message, actions) => { if (!notice(message, actions)) setToast(message); }, []);
   const act = useCallback(
     async (fn, okMessage) => {
       try {
         const result = await fn();
         const message = typeof okMessage === "function" ? okMessage(result) : okMessage;
-        if (message) setToast(message);
+        if (message) notify(message);
         await refresh();
         return result;
       } catch (e) {
-        setToast(e.message);
+        notify(e.message);
         return null;
       }
     },
-    [refresh],
+    [refresh, notify],
   );
-  const notify = useCallback((message) => setToast(message), []);
   const value = useMemo(() => ({ status, refresh, act, notify, t, lang }), [status, refresh, act, notify, t, lang]);
 
   const page = PAGES.find((p) => p.path === route.page) || PAGES[0];
@@ -112,6 +113,7 @@ export default function App() {
   const switchLang = () => {
     const next = lang === "es" ? "en" : "es";
     saveLang(next);
+    if (window.talos) { window.talos.setLang(next); return; } // the bar and the other modules follow
     setLang(next);
   };
 
@@ -139,12 +141,7 @@ export default function App() {
         </aside>
         <main className="t-centro">
           {error && <div className="h-aviso" role="alert"><span className="h-crece">{t("unreachable")}: {error}</span><button type="button" className="btn btn-sm" onClick={refresh}>{t("retry")}</button></div>}
-          <div className="t-cuerpo">
-            <Component param={route.param} query={route.query} />
-            <div className="mt-8 md:hidden">
-              <button type="button" className="btn btn-sm" onClick={switchLang}>{t("language")}</button>
-            </div>
-          </div>
+          {page.wide ? <Component param={route.param} query={route.query} /> : <div className="t-cuerpo"><Component param={route.param} query={route.query} /></div>}
         </main>
       </div>
       <Toast message={toast} onClose={() => setToast(null)} />

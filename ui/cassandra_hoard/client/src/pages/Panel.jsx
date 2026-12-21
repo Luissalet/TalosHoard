@@ -12,57 +12,17 @@ function Summary({ status, t }) {
   const counts = status?.counts || {};
   const system = status?.system;
   const gpus = status?.gpu?.now || [];
+  const open = status?.incidents?.open || 0;
   return (
-    <div className="grid gap-3 md:grid-cols-3">
-      <div className="panel">
-        <div className="flex flex-wrap gap-2">
-          {["up", "degraded", "down", "foreign", "never_seen"].map((state) =>
-            counts[state] ? (
-              <span key={state} className="chip" style={{ fontSize: 12 }}>
-                <span className="dot" style={{ background: STATE_COLORS[state] }} />
-                <span className="num">{counts[state]}</span> {t(`state_${state}`)}
-              </span>
-            ) : null,
-          )}
-        </div>
-        <div className="mt-3 flex items-baseline gap-2">
-          <span className="num text-[26px] font-semibold" style={{ color: status?.incidents?.open ? "var(--danger)" : "var(--ok)" }}>
-            {status?.incidents?.open ?? "—"}
-          </span>
-          <span className="help">{t("open_incidents")} · {status?.incidents?.last_24h ?? 0} {t("last_24h").toLowerCase()}</span>
-        </div>
-      </div>
-      <div className="panel">
-        <div className="label">{t("machine")}</div>
-        <div className="text-[13px]">
-          {system?.boot_time ? (
-            <>
-              {t("booted")} {clock(system.boot_time)} · {t("uptime")} {system.uptime}
-            </>
-          ) : (
-            "—"
-          )}
-        </div>
-        {status?.poller?.error && <div className="help mt-2" style={{ color: "var(--warn)" }}>{status.poller.error}</div>}
-        {status?.registry_error && <div className="help mt-2" style={{ color: "var(--warn)" }}>{status.registry_error}</div>}
-      </div>
-      <div className="panel">
-        <div className="label">{t("gpus_now")}</div>
-        {gpus.length === 0 && <div className="help">{t("no_gpu")}</div>}
-        {gpus.map((g) => (
-          <div key={g.gpu} className="mb-2 text-[12px]">
-            <div className="flex justify-between">
-              <span>GPU {g.gpu}</span>
-              <span className="num help">
-                {gb(g.mem_used_mb)} / {gb(g.mem_total_mb)} · {gb(g.mem_free_mb)} {t("free")} · {g.util_pct ?? "—"}%
-              </span>
-            </div>
-            <div className="bar mt-1">
-              <span style={{ width: `${g.mem_pct}%`, background: g.mem_pct > 90 ? "var(--danger)" : "var(--accent)" }} />
-            </div>
-          </div>
-        ))}
-      </div>
+    <div className="c-resumen">
+      <div className="c-dato"><span>{t("open_incidents")}</span><a href="#/incidents" className={open ? "c-mal" : ""}><b className="num">{status?.incidents ? open : "—"}</b> <span className="h-sub num">{status?.incidents?.last_24h ?? 0} {t("last_24h").toLowerCase()}</span></a></div>
+      <div className="c-dato"><span>{t("nav_services")}</span><span className="c-estados num">{["up", "degraded", "down", "foreign", "never_seen"].map((state) => counts[state] ? <span key={state}><i className="dot" style={{ background: STATE_COLORS[state] }} />{counts[state]} {t(`state_${state}`).toLowerCase()}</span> : null)}</span></div>
+      <div className="c-dato"><span>{t("machine")}</span><span className="num">{system?.boot_time ? `${t("booted")} ${clock(system.boot_time)}, ${t("uptime")} ${system.uptime}` : "—"}</span></div>
+      {status?.poller?.error && <p className="h-error">{status.poller.error}</p>}
+      {status?.registry_error && <p className="h-error">{status.registry_error}</p>}
+      {!gpus.length ? <div className="c-dato"><span>GPU</span><span>{t("no_gpu")}</span></div> : gpus.map((g) => (
+        <div key={g.gpu} className="c-dato"><span>GPU {g.gpu}</span><span className="c-gpu num"><div className={`h-prog ${g.mem_pct > 90 ? "c-llena" : ""}`} style={{ "--v": g.mem_pct / 100 }} />{gb(g.mem_used_mb)} / {gb(g.mem_total_mb)}, {gb(g.mem_free_mb)} {t("free")}, {g.util_pct ?? "—"} %</span></div>
+      ))}
     </div>
   );
 }
@@ -73,7 +33,7 @@ function FaustusWaiting({ info, t }) {
   if (info.ok === false) {
     if (info.reason === "no_token") return null;
     return (
-      <div className="panel help" data-testid="faustus-waiting">
+      <div className="c-aviso" data-testid="faustus-waiting">
         {t("faustus_wait_title")}: {t(`faustus_reason.${info.reason}`)}
       </div>
     );
@@ -204,7 +164,7 @@ function FarmCard({ t }) {
   if (!farm) return null;
   if (farm.ok === false) {
     return (
-      <div className="panel help" data-testid="farm-card" data-ok="false">
+      <div className="c-aviso" data-testid="farm-card" data-ok="false">
         {t("farm_title")}: {t(`farm_reason.${farm.reason}`)}
       </div>
     );
@@ -233,7 +193,7 @@ function FarmCard({ t }) {
 
 function Detail({ service, onRestart, t, lang }) {
   return (
-    <div className="grid gap-2 px-3 pb-3 pt-1 text-[12px] md:grid-cols-[1fr_auto]" style={{ background: "var(--surface-2)" }}>
+    <div className="c-detalle">
       <div className="space-y-1">
         <div className="help">
           {service.url} · {t(`kind.${service.kind}`)}
@@ -268,7 +228,7 @@ function Detail({ service, onRestart, t, lang }) {
   );
 }
 
-export default function Panel() {
+export default function Panel({ query }) {
   const { status, act, t, lang, refresh } = useApp();
   const [lanes, setLanes] = useState(null);
   const [services, setServices] = useState([]);
@@ -311,24 +271,18 @@ export default function Panel() {
   const groups = GROUP_ORDER.map((g) => [g, services.filter((s) => s.group === g)]).filter(([, list]) => list.length);
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[22px] font-semibold">{t("nav_panel")}</h1>
-        <button type="button" className="btn btn-primary" onClick={checkNow} disabled={busy}>
-          {busy ? t("checking") : t("check_now")}
-        </button>
-      </div>
+    <div className="c-panel">
+      <header className="t-cab">
+        <h1>{t("nav_panel")}</h1>
+        <button type="button" className="h-btn h-btn-1" onClick={checkNow} disabled={busy}>{busy ? t("checking") : t("check_now")}</button>
+      </header>
       <Summary status={status} t={t} />
       <FaustusWaiting info={status?.faustus_attention} t={t} />
       <FarmCard t={t} />
-      <SitesCard />
-      <div className="flex items-center justify-between text-[12px]">
-        <span className="help">{t("lanes_24h")}</span>
-        <span className="help num">−24 {t("hours_ago")} · · · {t("now")}</span>
-      </div>
+      <SitesCard focus={query?.get("site")} />
       {groups.map(([group, list]) => (
-        <section key={group} className="panel p-0">
-          <h2 className="px-3 pb-1 pt-3 text-[13px] font-semibold" style={{ color: "var(--muted)" }}>{t(`groups.${group}`)}</h2>
+        <section key={group}>
+          <h2 className="c-grupo"><span>{t(`groups.${group}`)}</span><span className="h-sub num">−24 h</span><span className="h-sub">{t("now")}</span></h2>
           <div>
             {list.map((service) => {
               const lane = laneById[service.id];
@@ -336,17 +290,11 @@ export default function Panel() {
                 <React.Fragment key={service.id}>
                   <div className="svc-row" onClick={() => setOpen(open === service.id ? null : service.id)} role="button" tabIndex={0}
                     onKeyDown={(e) => e.key === "Enter" && setOpen(open === service.id ? null : service.id)} aria-expanded={open === service.id}>
-                    <div className="min-w-0">
-                      <div className="truncate font-medium">{service.name}</div>
-                      <div className="help num text-[11px]">
-                        :{service.port}
-                        {service.latency_ms ? ` · ${Math.round(service.latency_ms)} ms` : ""}
-                        {lane?.uptime_pct !== null && lane?.uptime_pct !== undefined ? ` · ${lane.uptime_pct}%` : ""}
-                      </div>
-                    </div>
-                    <div>
-                      <StatePill state={service.state} t={t} />
-                    </div>
+                    <b className="h-corta">{service.name}</b>
+                    <StatePill state={service.state} t={t} />
+                    <span className="c-cifra num">{service.port}</span>
+                    <span className="c-cifra num">{service.latency_ms ? `${Math.round(service.latency_ms)} ms` : ""}</span>
+                    <span className="c-cifra num">{lane?.uptime_pct !== null && lane?.uptime_pct !== undefined ? `${lane.uptime_pct} %` : ""}</span>
                     <div className="lane-cell">
                       {lane && lanes ? (
                         <Lane segments={lane.segments} since={lanes.since} until={lanes.until} gaps={lanes.gaps} reboots={lanes.reboots} t={t} lang={lang} />

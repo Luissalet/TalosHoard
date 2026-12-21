@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./hoard-theme.css";
+@import "./services.css";
 
 /* Own variables point at the shared --hoard-* tokens (hoard-theme.css). */
 :root {
