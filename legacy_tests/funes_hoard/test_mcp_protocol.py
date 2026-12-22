@@ -78,7 +78,7 @@ async def test_mcp_adapter_lists_and_calls_tools_over_stdio(live_app, demo_data_
                 "activity_now", "activity_where_was_i", "activity_project_resume", "activity_timeline",
                 "activity_summary", "activity_search", "activity_recent_files",
                 "activity_projects", "activity_pause",
-                "recall", "recall_search", "sources_status", "activity_agents_day", "activity_procedure_draft",
+                "recall", "recall_search", "recall_family_search", "recall_cases", "recall_case_save", "recall_case_delete", "sources_status", "activity_agents_day", "activity_procedure_draft",
             } | {"scribe_status", "scribe_sessions", "scribe_transcript", "scribe_search",
                  "scribe_start", "scribe_stop", "scribe_note", "scribe_tag", "scribe_export", "scribe_delete",
                  "scribe_minutes", "minutes_get", "scribe_import_file", "transcribe_file", "transcribe_engines", "transcribe_status",
@@ -121,7 +121,7 @@ async def test_mcp_adapter_lists_and_calls_tools_over_stdio(live_app, demo_data_
             for tool in tools.tools:
                 assert tool.description, tool.name
                 assert tool.annotations is not None and tool.annotations.openWorldHint is False
-                assert tool.annotations.destructiveHint is (tool.name == "scribe_delete")
+                assert tool.annotations.destructiveHint is (tool.name in ("scribe_delete", "recall_case_delete"))
 
             audio_status = await session.call_tool("scribe_status", {})
             assert audio_status.isError is not True

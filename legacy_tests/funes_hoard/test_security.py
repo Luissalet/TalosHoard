@@ -98,7 +98,7 @@ def test_agent_surface_is_exactly_the_fourteen_tools_plus_the_audio_tools(client
         [f"/api/agent/{t}" for t in (
             "activity_now", "activity_where_was_i", "activity_project_resume", "activity_timeline", "activity_summary",
             "activity_search", "activity_recent_files", "activity_projects", "activity_pause",
-            "recall", "recall_search", "sources_status", "activity_agents_day", "activity_procedure_draft", "scribe_minutes", "scribe_voices", "minutes_get", "scribe_import_file",
+            "recall", "recall_search", "recall_family_search", "recall_cases", "recall_case_save", "recall_case_delete", "sources_status", "activity_agents_day", "activity_procedure_draft", "scribe_minutes", "minutes_get", "scribe_import_file",
             "transcribe_file", "transcribe_engines", "transcribe_status", "transcribe_cancel",
         )] + ["/api/agent/tools", "/api/agent/call"]
     )
