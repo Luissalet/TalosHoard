@@ -23,7 +23,7 @@ La portada de Funciones enlaza directamente las investigaciones y sesiones recie
 | Servicios | Comprobaciones de salud, incidencias y causas probables, registros, historial de GPU, bus de eventos, incidencias de trabajos, comprobaciones de sitios, DNS, certificados y dominios, auditorías SEO/GEO programadas, avisos, políticas de reinicio |
 | Disco | Escaneo y árbol de espacio, puntos calientes, archivos más grandes y antiguos, estadísticas por extensión, limpieza, salvaguardas de papelera y borrado permanente, scripts, división en ZIP, gestión de copias de modelos |
 
-Las interfaces nativas están en `/screen/`, `/clipboard/`, `/activity/`, `/audio/`, `/services/` y `/disk/`, bajo una sola barra con todos los módulos, en castellano o inglés, en oscuro o claro. **Espacio** da un vistazo a lo elegido, **Ctrl K** hace algo con ello y lo que se arrastra al borde de abajo queda en la bandeja de la familia.
+Las interfaces nativas están en `/screen/`, `/clipboard/`, `/activity/`, `/audio/`, `/services/` y `/disk/`, y comparten el tema Hoard y el copiloto de Faustus.
 Abrir por URI: el manifiesto declara `x-family.open`, así que el hub abre un acta final (`hoard://talos/digest/meeting-<sesión>`) en su sesión de `/audio/#/sesiones/<sesión>`, y un resumen de sesión de trabajo o un procedimiento publicados (`digest/session-<id>`, `procedure/procedure-<id>`) en la página de memoria central con esa entrada marcada (`/static/knowledge.html?entry=<tipo>:<id>`).
 
 **Pantalla**

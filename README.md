@@ -23,7 +23,7 @@ The Functions page links directly to recent investigations and audio sessions fr
 | Services | Health checks, incidents and probable causes, logs, GPU history, event bus, job incidents, site, DNS, certificate and domain checks, scheduled SEO/GEO audits, notifications, restart policies |
 | Disk | Space scan and tree, hotspots, largest and stale files, extension statistics, cleanup, recycle-bin and permanent-deletion safeguards, scripts, ZIP splitting, model-backup management |
 
-The native interfaces live under `/screen/`, `/clipboard/`, `/activity/`, `/audio/`, `/services/` and `/disk/`, under one bar with every module, in Spanish or English, dark or light. **Space** looks at what is selected, **Ctrl K** does something with it and what is dragged to the bottom edge stays in the family's tray.
+The native interfaces live under `/screen/`, `/clipboard/`, `/activity/`, `/audio/`, `/services/` and `/disk/`, sharing the Hoard theme and the Faustus copilot.
 Open by URI: the manifest declares `x-family.open`, so the hub opens final minutes (`hoard://talos/digest/meeting-<session>`) on their session in `/audio/#/sesiones/<session>`, and a published work-session summary or procedure (`digest/session-<id>`, `procedure/procedure-<id>`) on the central memory page with that entry marked (`/static/knowledge.html?entry=<kind>:<id>`).
 
 **Screen**

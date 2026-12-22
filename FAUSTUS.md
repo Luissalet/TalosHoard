@@ -1,9 +1,5 @@
 # Talos's Hoard: ficha para Faustus
 
-## Una barra para todos los módulos
-
-Todas las páginas llevan la misma barra (`talos_hoard/frame.py`, `web/frame.css`, `web/frame.js`): los módulos como pestañas, Ctrl K, Reuniones y procedimientos, Memoria central, Funciones, tema e idioma. El tema y el idioma se eligen una vez para todo Talos (`talos-theme`, `talos-lang`). Cómo se ve cada cosa está en `DESIGN.md`.
-
 ## La reunión sobre su reloj
 
 - Página de una sesión (`/audio/#/sesiones/<id>`, con `?t=<segundo>` o `?accion=<acuerdo>`): carriles por voz, capítulos, pantalla, copias y archivos; texto por turnos; acta y ficha al lado.
