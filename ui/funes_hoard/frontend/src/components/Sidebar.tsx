@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   Sparkles,
   Clock,
+  Mic,
 } from "lucide-react";
 import type { Lang } from "../i18n";
 import { STRINGS } from "../i18n";
@@ -43,21 +44,36 @@ export function Sidebar({
 }) {
   const t = STRINGS[lang];
   return (
-    <aside className="t-lateral">
-      <nav aria-label={lang === "es" ? "Secciones" : "Sections"}>
+    <aside className="sidebar">
+      <div className="brand">
+        <img className="brand-mark brand-icon" src="/activity/favicon-192.png" alt="" width="32" height="32" />
+        <div className="brand-text">
+          <h1>{t.appName}</h1>
+        </div>
+      </div>
+      <nav className="nav">
         {ITEMS.map((item) => (
-          <a key={item.id} href={`#/${item.id}`} className="nav-link" aria-current={view === item.id ? "page" : undefined}
-            onClick={(event) => { event.preventDefault(); onNavigate(item.id); }}>
+          <button
+            key={item.id}
+            className={`nav-item ${view === item.id ? "active" : ""}`}
+            onClick={() => onNavigate(item.id)}
+          >
             <item.icon size={16} />
             {t[item.key]}
-          </a>
+          </button>
         ))}
+        <a className="nav-item" href="/audio/">
+          <Mic size={16} />
+          {lang === "es" ? "Audio y transcripción" : "Audio & transcription"}
+        </a>
       </nav>
-      <div className="t-pie">
+      <div className="sidebar-footer">
         {status && (
           <span className={`pill ${status.paused ? "paused" : "recording"}`}>
             <span className="dot" />
-            {status.paused ? `${t.paused}${status.paused_until ? ` ${t.until} ${formatClock(status.paused_until, lang)}` : ""}` : t.recording}
+            {status.paused
+              ? `${t.paused}${status.paused_until ? ` ${t.until} ${formatClock(status.paused_until, lang)}` : ""}`
+              : t.recording}
           </span>
         )}
       </div>

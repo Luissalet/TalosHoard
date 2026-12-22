@@ -1,5 +1,3 @@
-import { LOCALE, T } from "./say.js";
-
 const pad = (n) => String(n).padStart(2, "0");
 
 export function localDay(date = new Date()) {
@@ -30,16 +28,16 @@ export function fmtRelative(iso) {
   const date = new Date(iso);
   const day = localDay(date);
   const clock = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
-  if (day === localDay()) return `${T("hoy", "today")} ${clock}`;
-  if (day === dayOffset(-1)) return `${T("ayer", "yesterday")} ${clock}`;
-  return `${date.toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "short" })} ${clock}`;
+  if (day === localDay()) return `hoy ${clock}`;
+  if (day === dayOffset(-1)) return `ayer ${clock}`;
+  return `${date.toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" })} ${clock}`;
 }
 
 export function fmtDay(day) {
   if (!day) return "—";
   const [y, m, d] = day.split("-");
   const date = new Date(Number(y), Number(m) - 1, Number(d));
-  return date.toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  return date.toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 }
 
 export function fmtDuration(seconds) {
@@ -59,8 +57,8 @@ export function fmtBytes(bytes) {
 }
 
 export const STATE_LABEL = {
-  watching: T("Guardando la pantalla", "Keeping the screen"),
-  paused: T("En pausa", "Paused"),
-  private: T("Modo privado: no se guarda nada", "Private mode: nothing is kept"),
-  disabled: T("Captura desactivada", "Capture is off"),
+  watching: "Argus está mirando",
+  paused: "Argus está en pausa",
+  private: "Modo privado: Argus no mira",
+  disabled: "Captura desactivada",
 };

@@ -1,17 +1,19 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
-import { LOCALE, T } from "../say.js";
+import { KIND_LABEL, when } from "../format.js";
 
 const PAGE_SIZE = 4000;
 
-export default function ClipReader({ id, refreshRevision }) {
+export default function ClipReader({ id, onClose, refreshRevision }) {
   const [offset, setOffset] = useState(0);
   const [retry, setRetry] = useState(0);
   const [loaded, setLoaded] = useState(null);
   const page = loaded?.offset === offset && loaded?.retry === retry && loaded?.revision === refreshRevision ? loaded.result : null;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(true);
+  const heading = useRef(null);
 
+  useEffect(() => { heading.current?.focus(); }, []);
   useEffect(() => {
     let current = true;
     setLoaded(null);
@@ -36,19 +38,28 @@ export default function ClipReader({ id, refreshRevision }) {
 
   // Native offsets count Python characters, including an emoji as one character.
   const end = page ? offset + Math.min(PAGE_SIZE, Math.max(0, page.chars - offset)) : offset;
-  const many = (n) => n.toLocaleString(LOCALE);
   return (
-    <section className="e-lee" aria-label={T(`Texto de la copia ${id}`, `Text of copy ${id}`)}>
-      {busy && <p role="status"><span className="h-carga">{T("Leyendo", "Reading")}</span></p>}
-      {error && <div role="alert"><p className="h-error">{error}</p><button type="button" className="h-btn h-btn-s" onClick={() => setRetry((value) => value + 1)}>{T("Reintentar", "Try again")}</button></div>}
-      {page && <pre className={page.kind === "code" ? "e-codigo" : ""}>{page.text || T("Sin texto", "No text")}</pre>}
-      {page && (offset > 0 || page.truncated) && (
-        <div className="e-paginas">
-          <button type="button" className="h-btn h-btn-0 h-btn-s" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>{T("Anterior", "Previous")}</button>
-          <span role="status" className="h-sub num">{T(`${many(offset + 1)} a ${many(end)} de ${many(page.chars)}`, `${many(offset + 1)} to ${many(end)} of ${many(page.chars)}`)}</span>
-          <button type="button" className="h-btn h-btn-0 h-btn-s" disabled={!page.truncated} onClick={() => setOffset(end)}>{T("Siguiente", "Next")}</button>
+    <section className="panel-white mb-5 min-w-0" aria-labelledby="clip-reader-heading">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 id="clip-reader-heading" ref={heading} tabIndex={-1} className="text-base font-semibold">Leer texto · Copia #{id}</h2>
+          <p className="help mt-1">Texto guardado, en páginas de hasta 4.000 caracteres. No modifica el portapapeles.</p>
         </div>
-      )}
+        <button type="button" className="btn btn-sm" onClick={onClose}>Cerrar lectura</button>
+      </div>
+      {busy && <p role="status" className="help mt-4">Leyendo desde el carácter {offset + 1}…</p>}
+      {error && <div role="alert" className="mt-4"><p>No se pudo leer esta página: {error}</p><button type="button" className="btn btn-sm mt-2" onClick={() => setRetry(value => value + 1)}>Reintentar lectura</button></div>}
+      {page && <>
+        <p className="help mt-3 break-words">{KIND_LABEL[page.kind] || page.kind} · {page.source_app || "Origen desconocido"} · {when(page.last_seen_at)}</p>
+        <pre aria-label={`Texto guardado de copia ${id}`} className="field mt-3 max-h-[50vh] overflow-auto whitespace-pre-wrap break-words text-sm" style={{ overflowWrap: "anywhere" }}>{page.text || "(Sin texto en esta página)"}</pre>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <p role="status" className="help">{page.chars ? `${Math.min(offset + 1, page.chars)}–${end} de ${page.chars} caracteres` : "0 de 0 caracteres"}{!page.truncated && " · Fin del texto"}</p>
+          <div className="flex gap-2">
+            <button type="button" className="btn btn-sm" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>Anterior</button>
+            <button type="button" className="btn btn-sm" disabled={!page.truncated} onClick={() => setOffset(end)}>Siguiente</button>
+          </div>
+        </div>
+      </>}
     </section>
   );
 }

@@ -1,7 +1,5 @@
-import { LOCALE, T } from "./say.js";
-
 export const KIND_LABEL = {
-  text: T("Texto", "Text"), url: T("Enlace", "Link"), email: T("Correo", "Mail"), path: T("Ruta", "Path"), code: T("Código", "Code"), number: T("Número", "Number"), image: T("Imagen", "Image"),
+  text: "Texto", url: "URL", email: "Correo", path: "Ruta", code: "Código", number: "Número", image: "Imagen",
 };
 
 export const KIND_CHIP = {
@@ -10,12 +8,12 @@ export const KIND_CHIP = {
 
 export function when(epoch) {
   if (!epoch) return "—";
-  return new Date(epoch * 1000).toLocaleString(LOCALE, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  return new Date(epoch * 1000).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 export function dayKey(epoch) {
   const date = new Date(epoch * 1000);
-  const label = date.toLocaleDateString(LOCALE, { weekday: "long", day: "2-digit", month: "long", year: "numeric" });
+  const label = date.toLocaleDateString("es-ES", { weekday: "long", day: "2-digit", month: "long", year: "numeric" });
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
@@ -30,5 +28,3 @@ export function bytes(n) {
   }
   return `${value.toFixed(i ? 1 : 0)} ${units[i]}`;
 }
-
-export const clockOf = (epoch) => (epoch ? new Date(epoch * 1000).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" }) : "");

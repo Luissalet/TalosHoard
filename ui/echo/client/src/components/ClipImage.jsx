@@ -1,17 +1,19 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
-import { T } from "../say.js";
+import { when } from "../format.js";
 
-export default function ClipImage({ id, refreshRevision }) {
+export default function ClipImage({ id, onClose, refreshRevision }) {
   const [retry, setRetry] = useState(0);
   const [original, setOriginal] = useState(false);
   const [loaded, setLoaded] = useState(null);
   const [pixels, setPixels] = useState(null);
   const [error, setError] = useState("");
+  const heading = useRef(null);
   const key = JSON.stringify([id, retry, refreshRevision]);
   const clip = loaded?.key === key ? loaded.clip : null;
   const dimensions = pixels?.key === key ? pixels : null;
 
+  useEffect(() => { heading.current?.focus(); }, []);
   useEffect(() => {
     let current = true;
     setLoaded(null);
@@ -20,7 +22,7 @@ export default function ClipImage({ id, refreshRevision }) {
     api.clip(id).then((clip) => {
       if (!current) return;
       if (clip.kind !== "image" || clip.sensitive) {
-        setError(T("Esta copia no tiene imagen.", "This copy has no image."));
+        setError("Esta copia no tiene una imagen visible.");
       } else setLoaded({ key, clip });
     }).catch((reason) => { if (current) setError(reason.message); });
     return () => { current = false; };
@@ -36,18 +38,30 @@ export default function ClipImage({ id, refreshRevision }) {
   }, [id, error, dimensions, original]);
 
   return (
-    <section className="e-imagen" aria-label={T(`Imagen de la copia ${id}`, `Image of copy ${id}`)}>
-      {error ? <div role="alert"><p className="h-error">{error}</p><button type="button" className="h-btn h-btn-s" onClick={() => setRetry((value) => value + 1)}>{T("Reintentar", "Try again")}</button></div> : (
-        <>
-          {!dimensions && <p role="status"><span className="h-carga">{T("Cargando", "Loading")}</span></p>}
-          {clip && <div tabIndex={0} role="region" aria-label={T("Imagen", "Image")}>
-            <img key={key} src={`${api.imageUrl(id)}?preview=${retry}-${refreshRevision}`} alt={clip.label || clip.text || T(`Copia ${id}`, `Copy ${id}`)} className={original ? "e-real" : ""}
-              onLoad={(event) => setPixels({ key, width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })} onError={() => setError(T("No se pudo cargar la imagen guardada.", "The kept image could not be loaded."))} />
-          </div>}
-          {dimensions && <div className="e-paginas"><span className="h-sub num h-crece">{dimensions.width} × {dimensions.height}</span>
-            <div className="h-seg"><button type="button" aria-pressed={!original} onClick={() => setOriginal(false)}>{T("Ajustar", "Fit")}</button><button type="button" aria-pressed={original} onClick={() => setOriginal(true)}>100 %</button></div></div>}
-        </>
-      )}
+    <section className="panel-white mb-5 min-w-0" aria-labelledby="clip-image-heading">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 id="clip-image-heading" ref={heading} tabIndex={-1} className="text-base font-semibold">Ver imagen · Copia #{id}</h2>
+          <p className="help mt-1">Imagen guardada completa. No modifica el portapapeles.</p>
+        </div>
+        <button type="button" className="btn btn-sm" onClick={onClose}>Cerrar imagen</button>
+      </div>
+      {clip && <p className="help mt-3 break-words">{clip.source_app || "Origen desconocido"} · {when(clip.last_seen_at)}{dimensions && ` · ${dimensions.width} × ${dimensions.height} px`}</p>}
+      {!error && <>
+        <div className="my-3 flex flex-wrap items-center gap-2" aria-label="Tamaño de la imagen">
+          <button type="button" className={`btn btn-sm${!original ? " btn-primary" : ""}`} aria-pressed={!original} onClick={() => setOriginal(false)}>Ajustar</button>
+          <button type="button" className={`btn btn-sm${original ? " btn-primary" : ""}`} aria-pressed={original} onClick={() => setOriginal(true)}>100 %</button>
+          <span className="help">{original ? "Tamaño original. Desplázate para ver el resto." : "Se ajusta al espacio disponible, sin recortar."}</span>
+        </div>
+        {!dimensions && <p role="status" className="help mb-3">Cargando imagen…</p>}
+        {clip && <div className="max-h-[60vh] overflow-auto" tabIndex={0} role="region" aria-label={`Imagen guardada de copia ${id}`}>
+          <img key={key} src={`${api.imageUrl(id)}?preview=${retry}-${refreshRevision}`} alt={`Imagen guardada de copia ${id}`}
+            className={original ? "block max-w-none" : "block max-h-[60vh] max-w-full object-contain"}
+            onLoad={(event) => setPixels({ key, width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })}
+            onError={() => setError("No se pudo cargar el PNG guardado.")} />
+        </div>}
+      </>}
+      {error && <div role="alert" className="mt-4"><p>{error}</p><button type="button" className="btn btn-sm mt-2" onClick={() => setRetry(value => value + 1)}>Reintentar imagen</button></div>}
     </section>
   );
 }

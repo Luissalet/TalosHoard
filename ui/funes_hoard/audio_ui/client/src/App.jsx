@@ -1,7 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { api } from "./api.js";
 import { useTurnRefresh } from "./copilot.js";
-import { T, notice } from "./say.js";
 import { Banner, Toast } from "./components/ui.jsx";
 import Grabar from "./pages/Grabar.jsx";
 import Sesiones from "./pages/Sesiones.jsx";
@@ -10,10 +9,10 @@ import Buscar from "./pages/Buscar.jsx";
 import Ajustes from "./pages/Ajustes.jsx";
 
 const PAGES = [
-  { path: "grabar", label: T("Grabar", "Record"), wide: true, icon: "M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM6 11a6 6 0 0012 0M12 17v4m-4 0h8", component: Grabar },
-  { path: "sesiones", label: T("Sesiones", "Sessions"), wide: true, icon: "M4 6h16M4 12h16M4 18h10", component: Sesiones },
-  { path: "buscar", label: T("Buscar", "Search"), wide: true, icon: "M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4", component: Buscar },
-  { path: "ajustes", label: T("Ajustes", "Settings"), icon: "M12 8a4 4 0 100 8 4 4 0 000-8zM4 12h2m12 0h2M12 4v2m0 12v2", component: Ajustes },
+  { path: "grabar", label: "Grabar", icon: "M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM6 11a6 6 0 0012 0M12 17v4m-4 0h8", component: Grabar },
+  { path: "sesiones", label: "Sesiones", icon: "M4 6h16M4 12h16M4 18h10", component: Sesiones },
+  { path: "buscar", label: "Buscar", icon: "M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4", component: Buscar },
+  { path: "ajustes", label: "Ajustes", icon: "M12 8a4 4 0 100 8 4 4 0 000-8zM4 12h2m12 0h2M12 4v2m0 12v2", component: Ajustes },
 ];
 
 const AppContext = createContext(null);
@@ -67,24 +66,24 @@ export default function App() {
     return () => clearInterval(timer);
   }, [refresh, busy]);
 
-  const notify = useCallback((message, actions) => { if (!notice(message, actions)) setToast(message); }, []);
+  const notify = useCallback((message) => setToast(message), []);
   const act = useCallback(
     async (fn, okMessage) => {
       try {
         const result = await fn();
-        if (okMessage) notify(okMessage);
+        if (okMessage) setToast(okMessage);
         await refresh();
         return result;
       } catch (e) {
-        notify(e.message);
+        setToast(e.message);
         return null;
       }
     },
-    [refresh, notify],
+    [refresh],
   );
   const stopRecording = useCallback(() => {
     if (!status || !status.recording) return;
-    return act(() => api.stop(status.recording.session_id), T("Grabación terminada.", "Recording finished."));
+    return act(() => api.stop(status.recording.session_id), "Grabación detenida. Transcribiendo…");
   }, [status, act]);
   const value = useMemo(() => ({ status, refresh, notify, act, route, stopRecording }), [status, refresh, notify, act, route, stopRecording]);
 
@@ -93,32 +92,45 @@ export default function App() {
 
   return (
     <AppContext.Provider value={value}>
-      <div className="t-marco">
-        <aside className="t-lateral">
-          <nav aria-label={T("Secciones", "Sections")}>
+      <div className="min-h-dvh md:grid md:grid-cols-[224px_minmax(0,1fr)]">
+        <aside className="sticky top-0 z-10 border-b md:h-dvh md:border-b-0 md:border-r" style={{ background: "var(--sidebar)", borderColor: "var(--line)" }}>
+          <div className="brand-row flex items-center gap-2 px-4 py-3 md:px-5 md:py-5">
+            <img src="/static/icon-192.png" alt="" width="32" height="32" className="h-8 w-8 rounded-md" />
+            <div className="leading-tight">
+              <div className="brand-name text-[15px] font-semibold">Talos · Audio</div>
+              <div className="help text-[11px]">Grabadora y transcripción</div>
+            </div>
+            <a className="btn-link ml-auto text-[12px]" href="/">Funciones</a>
+          </div>
+          <nav aria-label="Secciones" className="flex gap-1 overflow-x-auto px-3 pb-2 md:flex-col md:px-3">
             {PAGES.map((p) => (
-              <a key={p.path} href={`#/${p.path}`} className="nav-link" aria-current={p.path === page.path ? "page" : undefined}>
+              <a key={p.path} href={`#/${p.path}`} className="nav-link shrink-0 text-[13px]" aria-current={p.path === page.path ? "page" : undefined}>
                 <Icon d={p.icon} />
                 {p.label}
               </a>
             ))}
           </nav>
           {status && (
-            <div className="t-pie num">
-              <div><b>{status.sessions_total}</b> {T("sesiones", "sessions")}</div>
-              <div>{status.transcriber.model}, {status.transcriber.device}</div>
+            <div className="hidden px-5 pt-4 md:block">
+              <div className="help text-[11px]">Sesiones</div>
+              <div className="text-[13px] num font-semibold">{status.sessions_total}</div>
+              <div className="help text-[11px] mt-2">Modelo</div>
+              <div className="text-[13px]">{status.transcriber.model} · {status.transcriber.device}</div>
             </div>
           )}
         </aside>
-        <main className="t-centro">
-          {error && <div className="h-aviso" role="alert"><span className="h-crece">{T("No se pudo contactar con Audio", "Audio could not be reached")}: {error}</span><button type="button" className="btn btn-sm" onClick={refresh}>{T("Reintentar", "Try again")}</button></div>}
-          {status && !(status.recording && page.path === "grabar") && (status.recording || status.queue_depth > 0) && (
-            <div className="t-tira">
+        <main className="min-w-0 px-4 py-4 md:px-10 md:py-8">
+          {error && (
+            <div className="mb-4 rounded-md border p-4 text-[13px]" style={{ background: "var(--danger-bg)", color: "var(--danger-ink)", borderColor: "var(--danger-line)" }} role="alert">
+              No se pudo contactar con el módulo de audio: {error}. <button type="button" className="btn-link" onClick={refresh}>Reintentar</button>
+            </div>
+          )}
+          {status && (status.recording || status.queue_depth > 0) && (
+            <div className="mb-5">
               <Banner status={status} onStop={stopRecording} />
             </div>
           )}
-          {!status ? !error && <p className="h-vacio"><span className="h-carga">{T("Cargando", "Loading")}</span></p>
-            : page.wide ? <Component key={`${page.path}/${route.id || ""}`} /> : <div className="t-cuerpo"><Component key={page.path} /></div>}
+          {status ? <Component key={`${page.path}/${route.id || ""}`} /> : !error && <p className="help p-8">Cargando…</p>}
         </main>
       </div>
       <Toast message={toast} onClose={() => setToast(null)} />

@@ -230,12 +230,10 @@ function AddRow({ onAdd, t }) {
   );
 }
 
-export default function SitesCard({ focus = null }) {
+export default function SitesCard() {
   const { act, t, lang } = useApp();
   const [data, setData] = useState(null);
-  const [open, setOpen] = useState(focus);
-  useEffect(() => { if (focus) setOpen(focus); }, [focus]);
-  useEffect(() => { if (focus && data) document.querySelector(`[data-site="${CSS.escape(focus)}"]`)?.scrollIntoView({ block: "center" }); }, [focus, !!data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [open, setOpen] = useState(null);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [seo, setSeo] = useState({});
@@ -292,10 +290,13 @@ export default function SitesCard({ focus = null }) {
   const sites = data.sites;
   const lanesWindow = { since: data.since, until: data.until };
   return (
-    <section data-testid="sites-card">
-      <div className="c-grupo">
-        <h2>{t("sites_title")}</h2>
+    <section className="panel p-0" data-testid="sites-card">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-1 pt-3">
         <div>
+          <h2 className="text-[13px] font-semibold" style={{ color: "var(--muted)" }}>{t("sites_title")}</h2>
+          <div className="help text-[11px]">{t("sites_help")}</div>
+        </div>
+        <div className="flex gap-2">
           <button type="button" className="btn btn-sm" onClick={checkNow} disabled={busy || !sites.length}>{busy ? t("checking") : t("sites_check")}</button>
           <button type="button" className="btn btn-sm" onClick={() => setEditing(!editing)} aria-pressed={editing}>{editing ? t("sites_done") : t("sites_edit")}</button>
         </div>
@@ -304,14 +305,15 @@ export default function SitesCard({ focus = null }) {
       {sites.length === 0 && <div className="help px-3 pb-3 text-[12px]">{t("sites_empty")} <span className="mono">{data.sites_file}</span></div>}
       {sites.map((site) => (
         <React.Fragment key={site.id}>
-          <div className="site-row" data-testid="site-row" data-site={site.id} data-hoard-thing={`hoard://talos/site/${site.id}`} data-hoard-type="link" data-hoard-title={site.name} role="button" tabIndex={0} aria-expanded={open === site.id}
+          <div className="site-row" data-testid="site-row" role="button" tabIndex={0} aria-expanded={open === site.id}
             onClick={() => setOpen(open === site.id ? null : site.id)} onKeyDown={(e) => e.key === "Enter" && setOpen(open === site.id ? null : site.id)}>
-            <div className="c-web">
-              <b className="h-corta" title={site.url || site.id}>{site.name}</b>
-              <div className="h-sub num">
-                {site.lane?.uptime_pct !== null && site.lane?.uptime_pct !== undefined ? `${site.lane.uptime_pct} %` : ""}
+            <div className="min-w-0">
+              <div className="truncate font-medium">{site.name}</div>
+              <div className="help num truncate text-[11px]">
+                {site.id}
+                {site.lane?.uptime_pct !== null && site.lane?.uptime_pct !== undefined ? ` \u00b7 ${site.lane.uptime_pct}%` : ""}
                 {seo[site.id]?.score !== null && seo[site.id]?.score !== undefined ? (
-                  <span data-testid="site-seo-score">{` SEO ${Math.round(seo[site.id].score)}`}<span style={{ color: seo[site.id].delta_previous < 0 ? "var(--danger)" : "var(--muted)" }}>{seo[site.id].delta_previous ? ` (${signed(seo[site.id].delta_previous)})` : ""}</span></span>
+                  <span data-testid="site-seo-score">{` \u00b7 SEO ${Math.round(seo[site.id].score)}`}<span style={{ color: seo[site.id].delta_previous < 0 ? "var(--danger)" : "var(--muted)" }}>{seo[site.id].delta_previous ? ` (${signed(seo[site.id].delta_previous)})` : ""}</span></span>
                 ) : null}
               </div>
             </div>

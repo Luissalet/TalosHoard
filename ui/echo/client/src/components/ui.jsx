@@ -20,18 +20,21 @@ export function Switch({ checked, onChange, label }) {
 
 export function Empty({ title, children, action }) {
   return (
-    <div className="t-vacio">
-      <b>{title}</b>
+    <div className="rounded-lg border border-dashed p-8 text-center" style={{ borderColor: "var(--field-line)" }}>
+      <p className="font-semibold">{title}</p>
       {children && <p className="help mt-1">{children}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
 }
 
-export function PageHeader({ title, children }) {
+export function PageHeader({ title, description, children }) {
   return (
-    <header className="t-cab">
-      <h1>{title}</h1>
+    <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 className="text-[26px] font-semibold leading-tight md:text-[30px]">{title}</h1>
+        {description && <p className="help mt-1 max-w-[70ch]">{description}</p>}
+      </div>
       {children}
     </header>
   );

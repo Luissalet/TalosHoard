@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef } from "react";
-import { FileText, GitCommit } from "lucide-react";
+import { FileText, GitCommit, History } from "lucide-react";
 import { api, errorMessage, formatClock, formatDuration, formatLongDate, isoDay, localeFor } from "../api";
 import { STRINGS, type Lang } from "../i18n";
 import { useEditorSnapshot, useTurnRefresh } from "../copilot";
@@ -43,9 +43,7 @@ export function WhereWasICard({ day, isToday, lang, onShow }: {
   const result = state.day === day ? state.result : null;
   const fileName = (path: string) => path.split(/[\\/]/).pop() || path;
   return <section className="card where-card" style={{ marginTop: 16 }} aria-label={t.where_title}>
-    <h2 className="section-title">{t.where_title}</h2>
-    <details className="where-filtro">
-    <summary>{lang === "es" ? "Otro momento" : "Another moment"}</summary>
+    <h2 className="section-title"><History size={14} aria-hidden="true" /> {t.where_title}</h2>
     <p className="muted where-scope">{t.where_scope}</p>
     <form className="where-controls" onSubmit={(event) => { event.preventDefault(); read(); }}>
       <label>{t.where_before}<input type="datetime-local" value={state.draft.before} onChange={(event) => edit({ ...state.draft, before: event.target.value })} /></label>
@@ -54,18 +52,18 @@ export function WhereWasICard({ day, isToday, lang, onShow }: {
       <div className="where-actions"><button className="btn btn-primary" type="submit" disabled={state.busy}>{state.busy ? t.where_loading : state.error ? t.resume_retry : t.where_read}</button>
         <button className="btn" type="button" onClick={reset}>{t.where_reset}</button></div>
     </form>
-    </details>
     {state.busy && <p role="status">{t.where_loading}</p>}
     {state.error && <p className="form-error" role="alert">{state.error}</p>}
     {result && <div>
       <p className="where-applied">{t.where_applied}: <time dateTime={new Date(result.data.before * 1000).toISOString()}>{new Date(result.data.before * 1000).toLocaleString(localeFor(lang), { timeZoneName: "short" })}</time>
         {" · "}{t.where_maximum}: {result.query.contexts}{" · "}{result.query.all_categories ? t.where_all_applied : t.where_work_applied}</p>
+      <p className="muted where-scope">{t.resume_caution}</p>
       {!result.data.contexts.length && <p className="muted" role="status">{t.where_empty}</p>}
-      <div className="where-list" title={t.resume_caution}>{result.data.contexts.map((c) => {
+      <div className="where-list">{result.data.contexts.map((c) => {
         const cDay = isoDay(new Date(c.end * 1000));
         return <div className="where-item" key={`${c.start}-${c.project ?? c.app}`}>
           <div className="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "nowrap" }}>
-            <div style={{ minWidth: 0 }}><strong>{c.project || c.app}</strong><span className="muted num"> {cDay !== day ? `${formatLongDate(c.start, lang)}, ` : ""}{formatClock(c.start, lang)} – {formatClock(c.end, lang)}, {formatDuration(c.duration_s)}</span>
+            <div style={{ minWidth: 0 }}><strong>{c.project || c.app}</strong><span className="muted"> · {cDay !== day ? `${formatLongDate(c.start, lang)}, ` : ""}{formatClock(c.start, lang)}–{formatClock(c.end, lang)} · {formatDuration(c.duration_s)}</span>
               {(c.recent_titles?.length ? c.recent_titles.slice(0, 2) : [c.title || "—"]).map((title) => <div className="detail-title where-title" title={title} key={title}>{title}</div>)}</div>
             <button className="btn btn-small" type="button" onClick={() => onShow(cDay, c.end - 1)}>{t.where_show}</button>
           </div>

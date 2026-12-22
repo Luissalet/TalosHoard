@@ -1,6 +1,5 @@
 @import "tailwindcss";
 @import "./hoard-theme.css";
-@import "./audio.css";
 
 /* Dark by default through the shared Hoard tokens (hoard-theme.css). */
 :root {
@@ -81,6 +80,17 @@ mark { background: var(--highlight); color: inherit; padding: 0 1px; border-radi
 .btn-link { background: none; border: 0; padding: 0; min-height: 0; color: var(--accent); font-weight: 600; cursor: pointer; font: inherit; }
 .btn-link:hover { text-decoration: underline; }
 
+.btn-record {
+  display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 64px; padding: 14px 28px;
+  border-radius: 32px; border: 0; background: var(--rec-dot); color: var(--white); font: inherit; font-size: 17px; font-weight: 600; cursor: pointer;
+  box-shadow: 0 8px 24px #c9473a33; transition: background 0.16s, transform 0.1s;
+}
+.btn-record:hover { background: #b23c30; }
+.btn-record:active { transform: scale(0.98); }
+.btn-record:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+.btn-record .dot { width: 16px; height: 16px; border-radius: 50%; background: var(--white); }
+.btn-record.stop { background: var(--ink); box-shadow: none; }
+.btn-record.stop .dot { border-radius: 3px; }
 
 .field {
   width: 100%; min-width: 0; padding: 8px 11px; border-radius: 6px; border: 1px solid var(--field-line);
@@ -110,11 +120,42 @@ textarea.field { min-height: 80px; resize: vertical; }
 .nav-link:hover { background: var(--nav-hover); }
 .nav-link[aria-current="page"] { background: var(--nav-active); color: var(--nav-active-ink); font-weight: 600; }
 
+.banner { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; }
+.banner-recording { background: var(--rec-bg); color: var(--rec-ink); }
+.banner-processing { background: var(--proc-bg); color: var(--proc-ink); }
+.banner .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--rec-dot); flex: none; }
+.banner-recording .dot { animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
 
+.meter { height: 8px; border-radius: 4px; background: var(--bar-bg); overflow: hidden; }
+.meter > span { display: block; height: 100%; background: var(--accent); border-radius: 4px; transition: width 0.12s linear; }
 
+.row { display: block; width: 100%; text-align: left; padding: 12px 4px; border: 0; border-top: 1px solid var(--line); background: none; color: inherit; font: inherit; cursor: pointer; text-decoration: none; }
+.row:hover { background: var(--soft); }
 
+.seg { display: grid; grid-template-columns: 52px 56px minmax(0, 1fr); gap: 10px; padding: 6px 8px; border-radius: 6px; border-left: 3px solid transparent; cursor: pointer; align-items: start; }
+.seg:hover { background: var(--soft); }
+.seg[aria-current="true"] { background: var(--soft); }
+.seg .t { font-size: 11px; color: var(--supporting-ink); font-variant-numeric: tabular-nums; padding-top: 3px; }
+.seg .who { font-size: 11px; font-weight: 600; padding: 2px 6px; border-radius: 5px; text-align: center; }
+.seg-yo { border-left-color: var(--yo-line); }
+.seg-yo .who { background: var(--yo-bg); color: var(--yo-ink); }
+.seg-otros { border-left-color: var(--otros-line); }
+.seg-otros .who { background: var(--otros-bg); color: var(--otros-ink); }
+.seg-S1 { border-left-color: var(--s1-line); }
+.seg-S1 .who { background: var(--s1-bg); color: var(--s1-ink); }
+.seg.live .text { color: var(--muted); font-style: italic; }
+.transcript { max-height: 60dvh; overflow-y: auto; padding: 4px 0; }
 
+.wave { position: relative; display: flex; align-items: flex-end; gap: 1px; height: 64px; width: 100%; background: var(--white); border: 1px solid var(--line); border-radius: 8px; padding: 6px; cursor: pointer; overflow: hidden; }
+.wave > i { flex: 1 1 0; min-width: 1px; background: var(--bar-bg); border-radius: 1px; }
+.wave > i.played { background: var(--accent); }
+.wave .cursor { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--rec-dot); pointer-events: none; }
+.wave .chapter-tick { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent); opacity: 0.8; }
+.wave .chapter-tick::before { content: ""; position: absolute; top: 0; left: -3px; width: 8px; height: 8px; background: var(--accent); border-radius: 0 0 3px 3px; }
+.chapter-row { display: block; width: 100%; text-align: left; padding: 6px 10px; border-radius: 6px; border: 1px solid transparent; background: transparent; cursor: pointer; }
+.chapter-row:hover { background: var(--bar-bg); }
+.chapter-row.current { border-color: var(--accent); background: var(--bar-bg); }
 
 .switch { position: relative; width: 44px; height: 24px; border-radius: 12px; border: 0; background: var(--bar-bg); cursor: pointer; transition: background 0.16s; flex: none; padding: 0; }
 .switch[aria-checked="true"] { background: var(--accent); }
@@ -128,3 +169,42 @@ dialog::backdrop { background: #1a2c2a66; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 }
+
+/* ---- Hoard family chrome (matches the shared look) ---- */
+mark { color: var(--hoard-text); }
+.btn { border-radius: var(--hoard-radius); }
+.btn:hover:not(:disabled) { background: var(--hoard-elevated); border-color: var(--hoard-border-hover); }
+.btn-primary { color: var(--hoard-accent-ink); }
+.btn-primary:hover:not(:disabled) { background: var(--hoard-accent-strong); border-color: var(--hoard-accent-strong); }
+.btn-danger { color: var(--danger-ink); }
+.btn-danger:hover:not(:disabled) { background: rgba(226, 104, 90, 0.24); }
+.btn-record { color: #fff; }
+.btn-record:hover { background: #cf5447; }
+.btn-record .dot { background: #fff; }
+.btn-record.stop { background: var(--hoard-elevated); color: var(--hoard-text); border: 1px solid var(--hoard-border-hover); }
+.btn-record.stop .dot { background: var(--hoard-text); }
+.field { border-radius: var(--hoard-radius); }
+.field:focus { outline: none; border-color: var(--hoard-accent); }
+.panel, .panel-white { border-radius: var(--hoard-radius-lg); }
+.panel-white:hover { border-color: var(--hoard-border-hover); }
+.chip { background: var(--hoard-elevated); border-radius: var(--hoard-radius-sm); }
+.chip-ok { background: var(--ok-bg); }
+.chip-warn { background: var(--proc-bg); }
+.chip-rec { background: var(--rec-bg); }
+.chip-danger { background: var(--danger-bg); }
+.nav-link { height: 40px; border-radius: var(--hoard-radius); color: var(--hoard-text-muted); font-weight: 400; }
+.nav-link:hover { color: var(--hoard-text); }
+.nav-link[aria-current="page"] { color: var(--hoard-text); font-weight: 500; }
+.nav-link[aria-current="page"] svg { color: var(--hoard-accent); }
+.switch::after { background: var(--hoard-text); }
+.toast { background: var(--hoard-elevated); color: var(--hoard-text); border: 1px solid var(--hoard-border-hover); box-shadow: var(--hoard-shadow); }
+dialog { background: var(--hoard-elevated); border: 1px solid var(--hoard-border); box-shadow: var(--hoard-shadow); }
+dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
+.wave .cursor { background: var(--rec-dot); }
+.brand-row { border-bottom: 1px solid var(--hoard-border); }
+.brand-row { flex-wrap: wrap; row-gap: 2px; }
+@media (min-width: 768px) { .brand-row { min-height: var(--hoard-header-h); padding-top: 10px; padding-bottom: 10px; } }
+.brand-name { white-space: nowrap; }
+main h1 { font-family: var(--hoard-font-serif); font-weight: 700; color: var(--hoard-text); }
+.brand-mark { background: var(--hoard-accent) !important; color: var(--hoard-accent-ink) !important; border-radius: 8px !important; }
+.brand-name { font-family: var(--hoard-font-serif); font-weight: 700 !important; color: var(--hoard-accent); }

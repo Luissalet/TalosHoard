@@ -5,14 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Talos’s Hoard · Reuniones y procedimientos</title>
   <link rel="icon" href="/static/favicon.ico" sizes="any">
-  <link rel="stylesheet" href="/static/pages.css">
+  <link rel="stylesheet" href="/static/hoard-theme.css">
+  <link rel="stylesheet" href="/static/product-theme.css">
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/family.css">
+  <link rel="stylesheet" href="/static/analysis.css">
+  <link rel="stylesheet" href="/static/knowledge.css">
   <script type="module" src="/static/analysis.js"></script>
   <script type="module" src="/static/commitment-transfer.js"></script>
 </head>
 <body>
+  <aside class="sidebar">
+    <a class="wordmark hoard-brand" href="/" aria-label="Inicio"><img src="/static/icon-192.png" alt="" width="42" height="42"><span>Talos’s Hoard</span></a>
+    <nav aria-label="Secciones"><a class="nav-link" href="/" data-i18n="nav_modules">Funciones</a><a class="nav-link current" href="/static/analysis.html" aria-current="page" data-i18n="nav_analysis">Reuniones y procedimientos</a><a class="nav-link" href="/static/knowledge.html" data-i18n="nav_knowledge">Memoria central</a></nav>
+  </aside>
   <main>
-    <header class="t-cab"><h1 data-i18n="title">Reuniones y procedimientos</h1>
-      <label class="lang">Idioma / Language <select id="lang"><option value="es">Español</option><option value="en">English</option></select></label></header>
+    <div class="title-row"><div><h1 data-i18n="title">Reuniones y procedimientos</h1><p data-i18n="intro">Clasificación por reglas, sin modelo. Todo es un borrador que una persona o un agente debe revisar.</p></div>
+      <label class="lang">Idioma / Language <select id="lang"><option value="es">Español</option><option value="en">English</option></select></label></div>
     <div class="tabs" role="tablist">
       <button type="button" role="tab" id="tab-meeting" aria-selected="true" aria-controls="panel-meeting" data-i18n="tab_meeting">Reunión → requisitos y pendientes</button>
       <button type="button" role="tab" id="tab-procedure" aria-selected="false" aria-controls="panel-procedure" data-i18n="tab_procedure">Pantalla → procedimiento</button>

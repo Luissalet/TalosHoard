@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { useTurnRefresh } from "../copilot.js";
-import { T } from "../say.js";
+import { fmtClock } from "../format.js";
 
 /** Chapters of a finished session: loaded once, written in the background after the transcription, re-read while being written. */
 export function useChapters(sessionId, sessionDone) {
@@ -25,23 +25,58 @@ export function useChapters(sessionId, sessionDone) {
   return [state, setState, load];
 }
 
-/** Write the chapters, or write them again. They are read on the track itself; nothing here when the session cannot have them. */
-export default function ChaptersBar({ sessionId, state, setState, notify }) {
+/** The chapter list: each line jumps to its moment. Nothing is shown for a session where chapters make no sense and none exist. */
+export default function Chapters({ sessionId, state, setState, onSeek, notify, time }) {
   const [busy, setBusy] = useState(false);
   if (!state) return null;
-  const { chapters, generating, last, llm } = state;
-  const generate = async () => {
+  const { chapters, generating, last, llm, model } = state;
+  const generate = async (regenerate) => {
     setBusy(true);
-    try { setState(await api.makeChapters(sessionId, { regenerate: !!chapters })); } catch (error) { notify(error.message); }
+    try {
+      setState(await api.makeChapters(sessionId, { regenerate }));
+    } catch (error) {
+      notify(error.message);
+    }
     setBusy(false);
   };
-  if (generating) return <span className="h-carga h-sub">{T("Escribiendo los capítulos", "Writing the chapters")}</span>;
-  const noModel = llm && !llm.available;
-  const failure = last && ["error", "no_model", "too_short"].includes(last.status) ? last : null;
-  const why = noModel ? llm.detail || T("No hay modelo de lenguaje disponible", "No language model is available") : failure ? failure.detail : undefined;
+  const noModel = !chapters && llm && !llm.available;
+  const tooShort = last && last.status === "too_short";
+  const failure = last && ["error", "no_model"].includes(last.status) ? last : null;
+  const current = chapters ? chapters.reduce((found, c, i) => (time >= c.start_s ? i : found), -1) : -1;
+
   return (
-    <button type="button" className={`h-btn h-btn-0 h-btn-s ${failure && failure.status === "error" ? "h-btn-x" : ""}`} disabled={busy || noModel} title={why} onClick={generate}>
-      {chapters ? T("Rehacer capítulos", "Redo chapters") : T("Escribir capítulos", "Write chapters")}
-    </button>
+    <section className="panel-white" aria-labelledby="chapters-title">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 id="chapters-title" className="text-[17px] font-semibold">Capítulos</h2>
+        <button type="button" className="btn btn-sm" disabled={busy || generating || noModel} onClick={() => generate(!!chapters)}>
+          {generating ? "Escribiendo…" : chapters ? "Regenerar capítulos" : "Generar capítulos"}
+        </button>
+      </div>
+      {generating && <div className="banner banner-processing mb-3" role="status">Dividiendo la sesión en capítulos con el modelo global…</div>}
+      {failure && !generating && (
+        <div className="mb-3 rounded-md border p-3 text-[13px]" style={{ background: "var(--danger-bg)", color: "var(--danger-ink)", borderColor: "var(--danger-line)" }} role="alert">
+          {failure.status === "no_model" ? "No hay ningún modelo de lenguaje disponible. " : "No se pudieron escribir los capítulos. "}{failure.detail}
+        </div>
+      )}
+      {!chapters && !generating && (
+        <p className="help">
+          {tooShort ? last.detail : noModel
+            ? `Todavía no hay capítulos y no hay modelo de lenguaje disponible (${llm.detail || "carga uno en Faustus"}). Cuando lo haya podrás generarlos.`
+            : "Todavía no hay capítulos. El modelo propone dónde empieza cada tema y el código ajusta cada inicio a una línea real de la transcripción."}
+        </p>
+      )}
+      {chapters && (
+        <ol className="grid gap-1 text-[14px]">
+          {chapters.map((c, i) => (
+            <li key={c.start_s}>
+              <button type="button" className={`chapter-row${i === current ? " current" : ""}`} onClick={() => onSeek(c.start_s)} aria-label={`Escuchar «${c.title}» desde ${fmtClock(c.start_s)}`}>
+                <span className="num font-semibold" style={{ color: "var(--accent)" }}>{fmtClock(c.start_s)} ▸</span> {c.title}
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
+      {chapters && <p className="help mt-2">Escritos por {model || "el modelo global"}; cada inicio es el de una línea real de la transcripción.</p>}
+    </section>
   );
 }

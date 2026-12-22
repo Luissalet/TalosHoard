@@ -51,7 +51,7 @@ export default function Logs({ query }) {
 
   return (
     <div className="space-y-4">
-      <h1 className="c-titulo">{t("nav_logs")}</h1>
+      <h1 className="text-[22px] font-semibold">{t("nav_logs")}</h1>
       <form className="panel grid gap-3 md:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto] md:items-end" onSubmit={submit}>
         <label>
           <span className="label">{t("search")}</span>

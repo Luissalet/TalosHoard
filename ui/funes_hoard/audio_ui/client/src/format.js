@@ -1,20 +1,8 @@
-import { LOCALE, T } from "./say.js";
-
 const pad = (n) => String(n).padStart(2, "0");
 
-export const KIND_LABEL = { meeting: T("Reunión", "Meeting"), interview: T("Entrevista", "Interview"), note: T("Nota de voz", "Voice note"), other: T("Otro", "Other") };
-export const STATUS_LABEL = { recording: T("Grabando", "Recording"), processing: T("Transcribiendo", "Transcribing"), done: T("Lista", "Ready"), failed: T("Error", "Error") };
-export const SPEAKER_LABEL = { yo: T("Yo", "Me"), otros: T("Otros", "Others"), S1: T("Voz", "Voice") };
-export const speakerName = (name) => SPEAKER_LABEL[name] || (name || "").replace(/^Voz (?=\d+$)/, T("Voz ", "Voice "));
-export const SPHERE_LABEL = { personal: "Personal", work: T("Trabajo", "Work"), freelance: T("Autónomo", "Freelance") };
-
-/** «mar, 22 dic», with the words it was said with when they add something. */
-export function fmtDue(item) {
-  if (!item.due_date) return item.due_text || "";
-  const [y, m, d] = item.due_date.split("-").map(Number);
-  const date = new Date(y, m - 1, d);
-  return date.toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "short", ...(y === new Date().getFullYear() ? {} : { year: "numeric" }) });
-}
+export const KIND_LABEL = { meeting: "Reunión", interview: "Entrevista", note: "Nota de voz", other: "Otro" };
+export const STATUS_LABEL = { recording: "Grabando", processing: "Transcribiendo", done: "Lista", failed: "Error" };
+export const SPEAKER_LABEL = { yo: "Yo", otros: "Otros", S1: "Voz" };
 
 export function fmtClock(seconds) {
   seconds = Math.max(0, Math.floor(Number(seconds) || 0));
@@ -36,12 +24,12 @@ export function fmtDuration(seconds) {
 export function fmtDateTime(epoch) {
   if (!epoch) return "—";
   const date = new Date(epoch * 1000);
-  return date.toLocaleString(LOCALE, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return date.toLocaleString("es-ES", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
 export function fmtDay(epoch) {
   if (!epoch) return "—";
-  return new Date(epoch * 1000).toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  return new Date(epoch * 1000).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 }
 
 export function fmtBytes(bytes) {

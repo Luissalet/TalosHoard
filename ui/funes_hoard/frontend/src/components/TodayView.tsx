@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Sparkles } from "lucide-react";
 import {
   api,
   errorMessage,
@@ -126,14 +127,13 @@ export function TodayView({
   const picker = <DayPicker day={day} onChange={setDay} lang={lang} />;
   const whereCard = <WhereWasICard key="where-before" day={day} isToday={isToday} lang={lang} onShow={onNavigate} />;
   const agentLane = <AgentLane key={day} day={day} lang={lang} />;
-  const bare = <header className="t-cab">{picker}</header>;
-  if (loading && !summary) return <div>{bare}{agentLane}</div>;
+  if (loading && !summary) return <div>{picker}{agentLane}</div>;
   if (error) {
     return (
       <div>
-        {bare}
-        {whereCard}
+        {picker}
         {agentLane}
+        {whereCard}
         <EmptyState title={t.load_error} body={error} />
       </div>
     );
@@ -141,9 +141,9 @@ export function TodayView({
   if (!summary || (summary.active_s === 0 && spans.length === 0)) {
     return (
       <div>
-        {bare}
-        {whereCard}
+        {picker}
         {agentLane}
+        {whereCard}
         <EmptyState title={t.no_data_title} body={t.no_data_body} />
       </div>
     );
@@ -151,19 +151,30 @@ export function TodayView({
 
   return (
     <div>
-      <header className="t-cab">
-        {picker}
-        <h1 className="day-heading">{formatLongDate(timeline?.start ?? nowTs, lang)}</h1>
-        {summary.first_activity && summary.last_activity && (
-          <span className="day-subheading">{formatClock(summary.first_activity, lang)} – {formatClock(summary.last_activity, lang)}</span>
-        )}
-        <div className="toggle-tabs">
-          <button className={zoom === "active" ? "active" : ""} onClick={() => setZoom("active")}>{t.active_hours}</button>
-          <button className={zoom === "day" ? "active" : ""} onClick={() => setZoom("day")}>{t.whole_day}</button>
-        </div>
-      </header>
+      {picker}
+      {agentLane}
 
-      <section className="d-dia" ref={timelineRef} aria-label={t.nav_today}>
+      <div className="card" style={{ marginTop: 16 }} ref={timelineRef}>
+        <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
+          <div>
+            <h2 className="day-heading">{formatLongDate(timeline?.start ?? nowTs, lang)}</h2>
+            {summary.first_activity && summary.last_activity && (
+              <div className="day-subheading">
+                {t.first_activity} {formatClock(summary.first_activity, lang)} · {t.last_activity}{" "}
+                {formatClock(summary.last_activity, lang)}
+              </div>
+            )}
+          </div>
+          <div className="toggle-tabs">
+            <button className={zoom === "active" ? "active" : ""} onClick={() => setZoom("active")}>
+              {t.active_hours}
+            </button>
+            <button className={zoom === "day" ? "active" : ""} onClick={() => setZoom("day")}>
+              {t.whole_day}
+            </button>
+          </div>
+        </div>
+
         <div className="timeline-track" onMouseLeave={() => setHovered(null)}>
           {ticks.slice(1, -1).map((ts) => (
             <div key={`g${ts}`} className="timeline-grid" style={{ left: `${pct(ts)}%` }} />
@@ -208,7 +219,26 @@ export function TodayView({
             </span>
           ))}
         </div>
-        <div className="d-pie">
+        <div className="timeline-legend">
+          {legend.map((cat) => (
+            <span key={cat}>
+              <i style={{ background: categoryColor(cat) }} />
+              {categoryLabel(cat, lang)}
+            </span>
+          ))}
+          {hasAway && (
+            <span>
+              <i className="seg-away" />
+              {t.away}
+            </span>
+          )}
+          {hasLocked && (
+            <span>
+              <i className="seg-locked" />
+              {t.locked}
+            </span>
+          )}
+        </div>
         <div className="timeline-detail">
           {detail && detail.kind !== "active" ? (
             <>
@@ -231,73 +261,67 @@ export function TodayView({
             <span className="muted">{t.segment_hint}</span>
           )}
         </div>
-        <div className="timeline-legend">
-          {legend.map((cat) => (
-            <span key={cat}>
-              <i style={{ background: categoryColor(cat) }} />
-              {categoryLabel(cat, lang)}
-            </span>
-          ))}
-          {hasAway && (
-            <span>
-              <i className="seg-away" />
-              {t.away}
-            </span>
-          )}
-          {hasLocked && (
-            <span>
-              <i className="seg-locked" />
-              {t.locked}
-            </span>
-          )}
-        </div>
-        </div>
-      </section>
+      </div>
 
-      <dl className="d-cifras">
-        {([[t.active_time, formatDuration(summary.active_s)], [t.away_time, formatDuration(summary.away_s)], [t.context_switches, summary.context_switches], [t.longest_focus, formatDuration(summary.longest_focus_block_s)]] as const).map(([name, value]) => (
-          <div key={name}><dt>{name.toLowerCase()}</dt><dd>{value}</dd></div>
-        ))}
-      </dl>
+      {whereCard}
 
-      <div className="d-dos">
-        <div>
-          <WriteMyDayCard day={day} lang={lang} hasActivity={summary.active_s > 0} />
-          <section className="card">
-            <h2 className="section-title">{t.by_app}</h2>
-            <BarList entries={Object.entries(summary.by_app || {})} formatValue={formatDuration} colorFor={() => "var(--hoard-tinta-3)"} />
-          </section>
-          <div className="grid grid-2 card">
-            <section>
-              <h2 className="section-title">{t.by_category}</h2>
-              <CategoryBarList entries={Object.entries(summary.by_category || {})} formatValue={formatDuration} lang={lang} />
-            </section>
-            <section>
-              <h2 className="section-title">{t.by_project}</h2>
-              <BarList entries={Object.entries(summary.by_project || {})} formatValue={formatDuration} colorFor={() => "var(--hoard-tinta-3)"} />
-            </section>
-          </div>
-          {summary.focus_blocks.length > 0 && (
-            <section className="card">
-              <h2 className="section-title">{t.focus_blocks}</h2>
-              <table>
-                <tbody>
-                  {[...summary.focus_blocks].sort((a, b) => a.start - b.start).map((b) => (
-                    <tr key={b.start}>
-                      <td>{b.key}</td>
-                      <td className="muted num" style={{ width: 130 }}>{formatClock(b.start, lang)} – {formatClock(b.end, lang)}</td>
-                      <td className="num" style={{ width: 90, textAlign: "right" }}>{formatDuration(b.duration_s)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </section>
-          )}
+      <WriteMyDayCard day={day} lang={lang} hasActivity={summary.active_s > 0} />
+
+      <div className="grid grid-4" style={{ marginTop: 16 }}>
+        <div className="card">
+          <div className="stat-label">{t.active_time}</div>
+          <div className="stat-value">{formatDuration(summary.active_s)}</div>
         </div>
-        <aside>
-          {whereCard}
-          {agentLane}
-        </aside>
+        <div className="card">
+          <div className="stat-label">{t.away_time}</div>
+          <div className="stat-value">{formatDuration(summary.away_s)}</div>
+        </div>
+        <div className="card">
+          <div className="stat-label">{t.context_switches}</div>
+          <div className="stat-value">{summary.context_switches}</div>
+        </div>
+        <div className="card">
+          <div className="stat-label">{t.longest_focus}</div>
+          <div className="stat-value">{formatDuration(summary.longest_focus_block_s)}</div>
+        </div>
+      </div>
+
+      <div className="grid grid-3" style={{ marginTop: 16 }}>
+        <div className="card">
+          <div className="section-title">{t.by_category}</div>
+          <CategoryBarList entries={Object.entries(summary.by_category || {})} formatValue={formatDuration} lang={lang} />
+        </div>
+        <div className="card">
+          <div className="section-title">{t.by_app}</div>
+          <BarList entries={Object.entries(summary.by_app || {})} formatValue={formatDuration} />
+        </div>
+        <div className="card">
+          <div className="section-title">{t.by_project}</div>
+          <BarList entries={Object.entries(summary.by_project || {})} formatValue={formatDuration} />
+        </div>
+      </div>
+
+      <div className="card" style={{ marginTop: 16 }}>
+        <div className="section-title">{t.focus_blocks}</div>
+        {summary.focus_blocks.length === 0 ? (
+          <p className="muted" style={{ fontSize: 13 }}>—</p>
+        ) : (
+          <table>
+            <tbody>
+              {[...summary.focus_blocks]
+                .sort((a, b) => a.start - b.start)
+                .map((b) => (
+                  <tr key={b.start}>
+                    <td style={{ width: 160 }}>{b.key}</td>
+                    <td className="muted">
+                      {formatClock(b.start, lang)}–{formatClock(b.end, lang)}
+                    </td>
+                    <td style={{ width: 90, textAlign: "right" }}>{formatDuration(b.duration_s)}</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        )}
       </div>
     </div>
   );
@@ -346,6 +370,7 @@ function WriteMyDayCard({ day, lang, hasActivity }: { day: string; lang: Lang; h
     <div className="card" style={{ marginTop: 16 }}>
       <div className="row" style={{ justifyContent: "space-between" }}>
         <div className="section-title">
+          <Sparkles size={14} style={{ marginRight: 6, verticalAlign: -2 }} />
           {t.write_my_day}
         </div>
         <button
@@ -359,7 +384,7 @@ function WriteMyDayCard({ day, lang, hasActivity }: { day: string; lang: Lang; h
       </div>
       {narrative.text ? (
         <>
-          <p className="d-relato">{narrative.text}</p>
+          <p style={{ margin: "10px 0 4px" }}>{narrative.text}</p>
           <p className="muted" style={{ fontSize: 12, margin: 0 }}>
             {t.written_with} {narrative.model || "?"}
           </p>

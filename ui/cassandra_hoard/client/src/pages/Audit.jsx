@@ -53,7 +53,7 @@ export default function Audit({ query }) {
 
   return (
     <div className="space-y-4">
-      <h1 className="c-titulo">{t("nav_audit")}</h1>
+      <h1 className="text-[22px] font-semibold">{t("nav_audit")}</h1>
       <p className="help">{t("audit_intro")}{data && data.bus ? " · " + t("audit_bus", data.bus) : ""}</p>
       <form className="panel grid gap-3 md:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto_auto] md:items-end" onSubmit={submit}>
         <label><span className="label">{t("search")}</span><input className="field" value={form.q} onChange={set("q")} placeholder={t("audit_placeholder")} /></label>
