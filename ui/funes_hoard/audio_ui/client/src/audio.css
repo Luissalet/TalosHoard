@@ -29,7 +29,7 @@
 /* The track */
 .a-pista{flex:none;border-bottom:1px solid var(--hoard-linea);background:var(--hoard-alza)}
 .a-mandos{display:flex;align-items:center;gap:6px;height:44px;padding:0 10px 0 12px}
-.a-voces{display:flex;flex-wrap:wrap;gap:4px 24px;padding:2px 12px 8px;color:var(--hoard-tinta-2)}.a-voces>span{display:inline-flex;align-items:center;gap:4px}.a-voces b{color:var(--hoard-tinta);font-weight:600}.a-voces i{color:var(--hoard-tinta-3);font-style:normal;margin:0 6px 0 4px}
+.a-voces{display:flex;flex-wrap:wrap;gap:4px 24px;padding:2px 12px 8px;color:var(--hoard-tinta-2)}.a-voces>span{display:inline-flex;align-items:center;gap:4px}.a-voces .h-btn{min-width:40px}.a-voces b{color:var(--hoard-tinta);font-weight:600}.a-voces i{color:var(--hoard-tinta-3);font-style:normal;margin:0 6px 0 4px}
 .a-toca{width:44px;padding:0}.a-reloj{margin:0 8px 0 6px;color:var(--hoard-tinta-3);white-space:nowrap}.a-reloj b{color:var(--hoard-tinta);font-weight:600;font-size:var(--hoard-f3)}
 .a-mandos .h-seg{height:24px}.a-mandos .h-seg>button{padding:0 7px;font-size:var(--hoard-f1)}.a-volumen{width:72px;margin:0 6px}
 .a-mesa{--x:0;display:grid;grid-template-columns:96px minmax(0,1fr);padding:0 12px 4px;touch-action:pan-y}
