@@ -308,6 +308,13 @@ class FamKnowClient:
         self._load()
         return importlib.import_module(self.PACKAGE + ".fam_gestures")
 
+    def compress(self, app) -> bool:
+        """Send the text of ``app`` compressed to another machine (``fast`` of the same package, where it has it)."""
+        self._load()
+        if importlib.util.find_spec(self.PACKAGE + ".fast") is None:
+            return False
+        return importlib.import_module(self.PACKAGE + ".fast").install(app)
+
     def remember(self, item: dict, key: str) -> dict:
         return self._load()[1].remember(item, idempotency_key=key, timeout_s=PUSH_TIMEOUT_S)
 

@@ -561,6 +561,8 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
     if knowledge is not None and hasattr(knowledge.client, "gestures"):
         # Space, Ctrl K and the tray: one module for every page, speaking as `talos`.
         knowledge.client.gestures().install_fastapi(app, app_id=product, name="Talos", root=root, inject=False)
+    if knowledge is not None and hasattr(knowledge.client, "compress"):
+        knowledge.client.compress(app)                      # text goes smaller to a phone
 
     app.mount("/static", StaticFiles(directory=root / "web"), name="static")
 
