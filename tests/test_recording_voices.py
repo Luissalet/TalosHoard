@@ -156,11 +156,13 @@ Se cierra la fecha.
 - [ ] [00:33] Renovar el certificado. (responsable: Luz, mañana) Lo dijo Luz. [imagen f16]
 - [ ] [00:38] Preparar el informe de costes. (responsable: Voz 3, el viernes) Lo dijo Voz 3. [imagen f18]
 - [ ] [01:00] Revisar la documentación. (responsable: yo, mañana) Lo dije yo.
+- [ ] [01:05] Pedir el acceso. (responsable: yo, esta tarde) Lo dije yo.
 """, date(2026, 12, 22))
     assert read["summary"] == ["Se cierra la fecha."] and read["participants"] == ["Ana", "Luz", "yo"]
     assert read["decisions"][0]["text"] == "Vale, pues lo dejamos para el jueves a las nueve."
     assert [(t["text"], t["owner"], t["due_date"], t["frames"]) for t in read["tasks"]] == [
-        ("Renovar el certificado.", "Luz", "2026-12-23", ["f16"]), ("Preparar el informe de costes.", "Voz 3", "2026-12-25", ["f18"]), ("Revisar la documentación.", "yo", "2026-12-23", [])]
+        ("Renovar el certificado.", "Luz", "2026-12-23", ["f16"]), ("Preparar el informe de costes.", "Voz 3", "2026-12-25", ["f18"]), ("Revisar la documentación.", "yo", "2026-12-23", []), ("Pedir el acceso.", "yo", None, [])]
+    assert read["tasks"][3]["due_text"] == "esta tarde"
     event = {"session": "m", "t0": 110.0, "t1": 118.0, "type": "transcript", "source": "remote", "data": {
         "utterance": 1, "final": True, "label": "Ana y Voz 3", "text": "Vale. Lo miro yo.", "frame": "f1",
         "parts": [{"voice": "v1", "label": "Ana", "text": "Vale.", "t0": 110.0}, {"voice": "v3", "label": "Voz 3", "text": "Lo miro yo.", "t0": 112.5}]}}

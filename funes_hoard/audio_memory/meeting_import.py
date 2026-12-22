@@ -154,7 +154,7 @@ def _agreement(text: str, day: date) -> dict:
         return bool(found)
 
     def in_brackets(match):
-        nonlocal owner
+        nonlocal owner, due_text
         if _BEFORE.search(match.group(1)):
             return match.group(0)
         parts = [p.strip() for p in re.split(r"[,;·]|\s[-–—]\s", match.group(1)) if p.strip()]
@@ -163,7 +163,11 @@ def _agreement(text: str, day: date) -> dict:
             labelled = _OWNER.search(part) or _DUE.search(part)
             words = labelled.group(1) if labelled else part
             who = _person(words)
-            read.append(("who", who) if who is not None or _OWNER.search(part) else ("when", words) if resolve_due(words, day) else ("", ""))
+            read.append(("who", who) if who is not None or _OWNER.search(part) else ("when", words) if resolve_due(words, day) else ("", part))
+        if any(kind == "who" for kind, _ in read) and parts and len(parts) < 4:
+            # Beside who does it goes when, also in words that name no day («esta tarde»).
+            due_text = due_text or next((words for kind, words in read if kind == "" and len(words.split()) < 6), "")
+            read = [(kind, value) for kind, value in read if kind and not (kind == "" and len(value.split()) < 6)]
         if not parts or any(kind == "" for kind, _ in read) or len(parts) > 3:
             return match.group(0)
         for kind, value in read:
@@ -198,8 +202,9 @@ def _agreement(text: str, day: date) -> dict:
             kept.append(chunk)
     text = re.sub(r"\s+([.,;:])", r"\1", " · ".join(kept)).strip(" ·,;:")
     if due_date is None:
+        words = due_text
         date_in(_BEFORE.sub(" ", text))
-        due_text = ""
+        due_text = "" if due_date else words
     return {"text": text[:1].upper() + text[1:], "owner": owner or "", "counterpart": counterpart if counterpart != owner else "",
             "due_date": due_date, "due_text": due_text[:120] if due_text != due_date else "", "start_s": at, "frames": frames}
 
