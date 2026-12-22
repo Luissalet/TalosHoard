@@ -88,6 +88,34 @@ def test_the_others_become_voices_and_a_guess_is_only_asked(recording):
     assert [(s["speaker"], s["text"]) for s in back["segments"]] == [(who, text) for who, _, _, text in SAID] and back["voices"]["state"] == "none"
 
 
+def test_undoing_the_voices_keeps_what_was_corrected_by_hand_since(recording):
+    sid, sessions = recording.sid, recording.svc.sessions
+    recording.tool("scribe_voices", session_id=sid)
+    ids = [s["id"] for s in sessions.segments(sid)]
+    recording.svc.voices.name(sid, "Voz 2", "Marta Ruiz", remember=False)
+    recording.tool("scribe_correct", session_id=sid, changes=[{"id": ids[0], "text": "Hay que cerrar el plano del salón."}, {"id": ids[2], "text": "Y yo aviso a conserjería el martes."},
+                                                              {"id": ids[3], "speaker": "Íñigo"}, {"id": ids[4], "text": ""}])
+    recording.svc.voices.undo(sid)
+    assert lines(recording) == [("yo", "Hay que cerrar el plano del salón."), ("otros", "Yo lo dibujo hoy. Y yo aviso a conserjería el martes."), ("Íñigo", "Muy bien.")]
+    assert recording.tool("scribe_search", q="conserjería")["sessions"] and not recording.tool("scribe_search", q="recepción")["sessions"]
+
+
+def test_a_line_corrected_while_the_voices_are_told_apart_stays_as_the_person_left_it(recording):
+    sid, sessions = recording.sid, recording.svc.sessions
+    ids = [s["id"] for s in sessions.segments(sid)]
+    ask = recording.svc.voices._ask
+
+    def meanwhile(method, path, **options):
+        answer = ask(method, path, **options)
+        if path.endswith("/lines"):
+            sessions.correct_segments(sid, [{"id": ids[1], "text": "Yo lo dibujo mañana."}, {"id": ids[2], "text": ""}])
+        return answer
+
+    recording.svc.voices._ask = meanwhile
+    recording.svc.voices.separate(sid)
+    assert lines(recording) == [("yo", SAID[0][3]), ("Voz 2", "Yo lo dibujo mañana."), ("yo", "Perfecto.")]
+
+
 def test_a_wrong_guess_goes_away_and_a_line_with_a_name_names_its_voice(recording):
     sid = recording.sid
     first = recording.svc.sessions.segments(sid)[2]["id"]

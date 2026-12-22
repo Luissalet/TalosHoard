@@ -121,6 +121,10 @@ class VoicesService:
     def after_transcription(self, session_id: str) -> None:
         """A meeting has just been transcribed: its voices are told apart before the minutes are written."""
         session = self.sessions.get(session_id)
+        before = self.sessions.session_dir(session_id) / BEFORE
+        if session and before.is_file():        # transcribed again: undoing would bring back lines of the other transcript
+            before.unlink()
+            self._keep(session_id, None)
         if session and session["kind"] in AUTO_KINDS and self.settings.get().separate_voices and self._lines(session_id) and self._sound(session_id) and self.ready():
             self._quietly(session_id)
 
@@ -174,6 +178,20 @@ class VoicesService:
         return out
 
     def _write(self, session_id: str, talk: dict, lines: list[dict], said: dict[int, list[dict]]) -> None:
+        with self.sessions.db.lock:         # nobody corrects a line between reading it and writing it
+            told = self._put(session_id, talk, lines, said)
+        for voice, names in told.items():       # the person had already said it here: it is remembered for the next time
+            self._remember(talk["id"], voice, max(names, key=names.get), None)
+
+    def _put(self, session_id: str, talk: dict, lines: list[dict], said: dict[int, list[dict]]) -> dict[str, dict[str, float]]:
+        # The engine takes minutes: what the person corrected or took out meanwhile stays as they left it.
+        now, asked = {line["id"]: line for line in self.sessions.segments(session_id)}, lines
+        lines = [now[line["id"]] for line in asked if line["id"] in now]
+        for line in asked:
+            here, parts = now.get(line["id"]), said.get(line["id"]) or []
+            if here is not None and parts and here["text"] != line["text"]:
+                most = max(parts, key=lambda p: p["end_s"] - p["start_s"])
+                said[line["id"]] = [{**most, "text": here["text"], "start_s": here["start_s"], "end_s": here["end_s"]}]
         # A line the person has already given a name tells whose voice it is.
         told: dict[str, dict[str, float]] = {}
         for line in lines:
@@ -195,11 +213,14 @@ class VoicesService:
                 pieces[line["id"]] = [{"speaker": labels.get(p["voice"], line["speaker"]), "text": p.get("text") or line["text"], "start_s": p["start_s"], "end_s": p["end_s"]} for p in parts]
         folder = self.sessions.session_dir(session_id)
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / BEFORE).write_text(json.dumps(self.sessions.segments(session_id), ensure_ascii=False), encoding="utf-8")
-        self.sessions.divide_segments(session_id, pieces)
+        before = self.sessions.segments(session_id)
+        cut = self.sessions.divide_segments(session_id, pieces)
+        voice_of = {label: voice for voice, label in labels.items()}
+        made = {str(ident): [{"id": number, "voice": voice_of.get(part["speaker"]), "speaker": part["speaker"], "text": part["text"]} for number, part in zip(cut[ident], parts)]
+                for ident, parts in pieces.items()}
+        (folder / BEFORE).write_text(json.dumps({"lines": before, "made": made}, ensure_ascii=False), encoding="utf-8")
         self._keep(session_id, {"id": talk["id"], "voices": rows})
-        for voice, names in told.items():       # the person had already said it here: it is remembered for the next time
-            self._remember(talk["id"], voice, max(names, key=names.get), None)
+        return told
 
     def _keep(self, session_id: str, kept: dict | None) -> None:
         stats = {**((self.sessions.get(session_id) or {}).get("stats") or {})}
@@ -244,11 +265,36 @@ class VoicesService:
             log.info("%s: %s", talk, error)
 
     def undo(self, session_id: str) -> dict:
-        """The lines as they were before their voices were told apart."""
+        """The lines as they were before their voices were told apart. What the person has corrected since then stays."""
         file = self.sessions.session_dir(session_id) / BEFORE
         if not file.is_file():
             raise LookupError("There is nothing to undo in this session.")
-        self.sessions.put_back(session_id, json.loads(file.read_text(encoding="utf-8")))
-        self._keep(session_id, None)
+        kept = json.loads(file.read_text(encoding="utf-8"))
+        with self.sessions.db.lock:
+            self.sessions.put_back(session_id, self._as_before(session_id, kept["lines"], kept["made"]))
+            self._keep(session_id, None)
         file.unlink()
         return self.view(session_id)
+
+    def _as_before(self, session_id: str, before: list[dict], made: dict[str, list[dict]]) -> list[dict]:
+        now = {line["id"]: line for line in self.sessions.segments(session_id)}
+        voices = ((self.sessions.get(session_id) or {}).get("stats") or {}).get("voices") or {}
+        called = {voice["voice"]: voice["label"] for voice in voices.get("voices") or []}      # a voice may have got its name since
+        out, old = [], {line["id"]: line for line in before}
+        for ident, line in old.items():
+            parts = made.get(str(ident))
+            if parts is None:               # the voices did not touch it: as it is now, or gone if the person took it out
+                out += [now[ident]] if ident in now else []
+                continue
+            here = [(part, now[part["id"]]) for part in parts if part["id"] in now]
+            if not here:
+                continue
+            row = dict(line)
+            if len(here) < len(parts) or any(part["text"] != is_now["text"] for part, is_now in here):
+                row.update(text=" ".join(is_now["text"] for _, is_now in here), start_s=here[0][1]["start_s"], end_s=here[-1][1]["end_s"], words=None)
+            by_hand = {is_now["speaker"] for part, is_now in here if is_now["speaker"] != called.get(part["voice"], part["speaker"])}
+            if len(here) == len(parts) and len(by_hand) == 1 and len({is_now["speaker"] for _, is_now in here}) == 1:
+                row["speaker"] = by_hand.pop()
+            out.append(row)
+        ours = {part["id"] for parts in made.values() for part in parts} | set(old)
+        return sorted([*out, *(line for ident, line in now.items() if ident not in ours)], key=lambda line: (line["start_s"], line["id"]))

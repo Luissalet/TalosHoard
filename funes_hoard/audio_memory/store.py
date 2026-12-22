@@ -352,9 +352,10 @@ class SessionStore:
                 self.db.conn.execute(f"UPDATE minutes SET {', '.join(f'{key} = ?' for key in said)} WHERE session_id = ?", (*said.values(), session_id))
         return changed
 
-    def divide_segments(self, session_id: str, pieces: dict[int, list[dict]]) -> None:
+    def divide_segments(self, session_id: str, pieces: dict[int, list[dict]]) -> dict[int, list[int]]:
         """Say who says each line: ``{line: [{speaker, text, start_s, end_s}]}``. A line of several people becomes several,
-        the first with its number; the quotes of the minutes follow. All of them or none."""
+        the first with its number; the quotes of the minutes follow. All of them or none; returns the lines each one became."""
+        numbers: dict[int, list[int]] = {}
         with self.db.lock:
             session = self.get(session_id)
             if session is None:
@@ -365,6 +366,7 @@ class SessionStore:
                 for ident, parts in pieces.items():
                     line = lines[ident]
                     whole = len(parts) == 1
+                    numbers[ident] = [ident]
                     for index, part in enumerate(parts):
                         start, end = (line["start_s"], line["end_s"]) if whole else (round(part["start_s"], 2), round(part["end_s"], 2))
                         text, speaker = line["text"] if whole else part["text"], clean_speaker(part["speaker"])
@@ -374,7 +376,7 @@ class SessionStore:
                             if not whole:
                                 self.db.conn.execute("UPDATE segments_fts SET text = ? WHERE segment_id = ?", (text, ident))
                         else:
-                            self.add_segments(session_id, [Labelled(start, end, speaker, text, line["confidence"])], live=False)
+                            numbers[ident].append(self.add_segments(session_id, [Labelled(start, end, speaker, text, line["confidence"])], live=False)[0]["id"])
                 self.db.conn.execute("UPDATE sessions SET edited_at = ? WHERE id = ?", (time.time(), session_id))
                 self._quotes_follow(session_id)
                 self.db.conn.execute("RELEASE divide_lines")
@@ -382,6 +384,7 @@ class SessionStore:
                 self.db.conn.execute("ROLLBACK TO divide_lines")
                 self.db.conn.execute("RELEASE divide_lines")
                 raise
+        return numbers
 
     def put_back(self, session_id: str, lines: list[dict]) -> None:
         """The transcript as it was, each line with its number."""
