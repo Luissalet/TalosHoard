@@ -458,7 +458,7 @@ def test_central_memory_page_and_gestures_are_served(tmp_path):
         assert "/api/knowledge/settings" in script and "innerHTML" not in script
         shared = c.get("/static/knowledge-ui.js").text
         assert "showModal" in shared and "innerHTML" not in shared
-        assert c.get("/static/pages.css").status_code == 200
+        assert c.get("/static/knowledge.css").status_code == 200
         assert 'href="/static/knowledge.html"' in c.get("/").text
         assert 'href="/static/knowledge.html"' in c.get("/static/analysis.html").text
         analysis = c.get("/static/analysis.js").text

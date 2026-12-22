@@ -8,7 +8,6 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-import re
 import secrets
 import time
 from contextlib import AsyncExitStack, asynccontextmanager
@@ -19,7 +18,7 @@ from urllib.parse import urlsplit
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, StrictBool
 
@@ -280,11 +279,8 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
                 key = referer.path.split("/", 2)[1] if referer.path.startswith("/") else ""
                 if key in modules and referer.path.startswith("/" + key + "/"):
                     from .native_response import NativeResponse
-                    return NativeResponse(modules[key], request.url.path.lstrip("/"), name=name, product=product, on_quit=persist, modules=module_rows())
+                    return NativeResponse(modules[key], request.url.path.lstrip("/"), name=name, product=product, on_quit=persist)
         return await call_next(request)
-
-    def module_rows():
-        return [{"id": m.spec["id"], "name": m.spec["name"], "enabled": m.app is not None} for m in modules.values()]
 
     def authorize(request):
         auth = request.headers.get("authorization", "")
@@ -541,19 +537,7 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
 
     @app.get("/")
     async def index():
-        return page("index")
-
-    @app.get("/static/{name}.html", include_in_schema=False)
-    async def static_page(name: str):
-        return page(name)
-
-    def page(which):
-        from .frame import frame
-        path = root / "web" / f"{which}.html"
-        if not re.fullmatch(r"[a-z-]+", which) or not path.exists():
-            raise HTTPException(404, "Unknown page")
-        here = "/" if which == "index" else f"/static/{which}.html"
-        return HTMLResponse(frame(path.read_bytes(), module_rows(), here, name=name), headers={"Cache-Control": "no-cache"})
+        return FileResponse(root / "web" / "index.html", headers={"Cache-Control": "no-cache"})
 
     from .native import install_copilot
     install_copilot(app, product, str(data_dir), app_name=name, inject=False)
@@ -582,7 +566,7 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
 
     if knowledge is not None and hasattr(knowledge.client, "gestures"):
         # Space, Ctrl K and the tray: one module for every page, speaking as `talos`.
-        knowledge.client.gestures().install_fastapi(app, app_id=product, name="Talos", root=root, inject=False)
+        knowledge.client.gestures().install_fastapi(app, app_id=product, name="Talos", root=root)
     if knowledge is not None and hasattr(knowledge.client, "compress"):
         knowledge.client.compress(app)                      # text goes smaller to a phone
 
@@ -596,6 +580,6 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
         from .native_response import NativeResponse
         privacy = screen_privacy if key == "screen" and path == "api/private" and request.method in ("GET", "POST") else None
         return NativeResponse(module, path, name=name, product=product, on_quit=persist,
-                              when_disabled=privacy, modules=module_rows())
+                              when_disabled=privacy)
 
     return app

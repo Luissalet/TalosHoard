@@ -39,7 +39,7 @@ a{color:var(--acc)}
 ::-webkit-scrollbar-track{background:transparent}
 
 #app{display:flex;flex-direction:column;height:100%}
-/* Inside Talos the shell prepends a navigation bar to <body>: let #app take the
+/* Inside Talos the shell prepends a navigation bar to the body: let #app take the
    remaining height instead of 100%, or the selection bar falls off-screen. */
 body:has(> .fusion-bar){display:flex;flex-direction:column}
 body:has(> .fusion-bar) > #app{flex:1;min-height:0;height:auto}
