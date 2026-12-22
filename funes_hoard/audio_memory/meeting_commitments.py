@@ -234,6 +234,23 @@ def _find(minutes: dict, item_id: str) -> int:
     raise LookupError(f"No action item {item_id} in these minutes.")
 
 
+def by_hand(item: dict, name: str, value) -> None:
+    """Change a field of an item and remember what it said before; going back to that leaves no mark of a correction."""
+    marks = item.setdefault("corrected", {})
+    mark = marks.pop(name, None) or {"from": item.get(name)}
+    if name == "due_date":
+        if item.get("due_text"):  # the words the day was said with
+            mark["words"] = item["due_text"]
+        item["due_text"] = ""
+    item[name] = value
+    if (mark["from"] or None) != (value or None):
+        marks[name] = {**mark, "to": value}
+    elif mark.get("words"):
+        item["due_text"] = mark["words"]
+    if not marks:
+        del item["corrected"]
+
+
 def correct(svc, session_id: str, item_id: str, fields: dict, *, skip_app: str = "") -> dict:
     """Correct an action item (``due``, ``owner``, ``counterpart``, ``action``) and pass it on to the apps that hold it.
 
@@ -258,11 +275,7 @@ def correct(svc, session_id: str, item_id: str, fields: dict, *, skip_app: str =
         item = minutes["action_items"][_find(minutes, item_id)]
         changed = {name: value for name, value in values.items() if (item.get(name) or None) != (value or None)}
         for name, value in changed.items():
-            corrected = item.setdefault("corrected", {})
-            corrected[name] = {"from": (corrected.get(name) or {"from": item.get(name)})["from"], "to": value}
-            item[name] = value
-            if name == "due_date":
-                item["due_text"] = ""
+            by_hand(item, name, value)
         revision = svc.minutes.store.save(minutes, "corrected") if changed else (minutes_revisions.latest(svc.db, session_id) or {}).get("revision")
     # Nobody outside is told while a proposal only tries the change.
     sent = {"state": "rehearsed"} if rehearsing() else send(svc, session_id, item_ids=[item_id], skip_app=skip_app)

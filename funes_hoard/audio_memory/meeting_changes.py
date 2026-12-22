@@ -14,7 +14,7 @@ from funes_hoard.hoard_link import fam_proposals
 from funes_hoard.hoard_link.agentkit import AppError
 from funes_hoard.hoard_link.fam_proposals import MISSING, rehearsing
 
-from . import meeting_commitments
+from . import meeting_commitments, minutes_revisions
 from .due_dates import resolve_due
 from .minutes import Transcript, text_ids
 
@@ -88,10 +88,7 @@ def _merge_actions(svc, session: dict, items: list[dict], given: list[dict], rep
         if ident:
             for key, value in values.items():
                 if (item.get(key) or None) != (value or None):
-                    before = (item.setdefault("corrected", {}).get(key) or {"from": item.get(key)})["from"]
-                    item["corrected"][key] = {"from": before, "to": value}
-                    if key == "due_date":
-                        item["due_text"] = ""
+                    meeting_commitments.by_hand(item, key, value)
         item.update(values)
         if not item["action"]:
             raise ValueError("The agreement needs its words.")
@@ -182,7 +179,13 @@ def apply_minutes(svc, ref, value):
         with svc.db.lock:
             minutes = svc.minutes.store.get(sid)
             session = svc.sessions.get(sid)
-            new = _merge_actions(svc, session, [], [{**value, "id": None}], False)[0]
+            new = minutes_revisions.last_item(svc.db, sid, parts[1])
+            if new:  # it was here before: it comes back whole, with its moment, its pictures and the words of its day
+                for name, field in (("action", "action"), ("owner", "owner"), ("counterpart", "counterpart"), ("due", "due_date")):
+                    if name in value and (value[name] or None) != (new.get(field) or None):
+                        meeting_commitments.by_hand(new, field, value[name])
+            else:
+                new = _merge_actions(svc, session, [], [{**value, "id": None}], False)[0]
             new["id"] = parts[1]
             items = meeting_commitments.with_ids(minutes["action_items"])
             at = next((i + 1 for i, item in enumerate(items) if item["id"] == ref.after), 0 if ref.after is None else len(items))
@@ -295,8 +298,6 @@ def propose_minutes(svc, proposals, session_id: str) -> dict:
     if drafted.get("status") != "ready":
         return drafted
     minutes = drafted["minutes"]
-    from . import minutes_revisions
-
     current = svc.minutes.store.get(session_id)
     items = minutes_revisions.reconcile(current["action_items"], minutes["action_items"])
     old = {item["id"] for item in meeting_commitments.with_ids(current["action_items"])}

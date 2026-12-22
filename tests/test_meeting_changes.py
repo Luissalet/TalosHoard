@@ -35,6 +35,24 @@ def test_changes_to_the_minutes_are_decided_one_by_one(talos):  # noqa: F811
     assert talos.svc.minutes.store.get(sid)["decisions"] == ["El plano se cierra hoy."]
 
 
+def test_an_agreement_taken_back_returns_as_it_was(talos):  # noqa: F811
+    sid = meeting(talos)
+    stored = talos.svc.minutes.store.get(sid)
+    stored["action_items"][0].update(due_text="el lunes", frames=[{"t": 5.0, "file": "a.jpg"}])
+    talos.svc.minutes.store.save(stored, "imported")
+    before = talos.svc.minutes.store.get(sid)["action_items"]
+    ident = before[0]["id"]
+    for change in ({"id": ident, "remove": True}, {"id": ident, "owner": "yo", "due": "2027-01-12"}):
+        pid = propose(talos, "minutes_edit", session_id=sid, actions=[change])
+        talos.post(f"/api/family/proposals/{pid}/ready", json={"summary": "Un cambio"})
+        out = talos.post(f"/api/family/proposals/{pid}/decide", json={"keep": "all"}).json()
+        assert out["kept"] and not out["failed"], out
+        assert talos.svc.minutes.store.get(sid)["action_items"] != before
+        back = talos.post(f"/api/family/proposals/{pid}/undo", json={"changes": out["kept"]}).json()
+        assert back.get("ok") and not back["conflicts"], back
+        assert talos.svc.minutes.store.get(sid)["action_items"] == before, change
+
+
 def test_changes_to_the_transcript(talos):  # noqa: F811
     sid = meeting(talos)
     lines = talos.tool("scribe_transcript", session_id=sid)["segments"]
