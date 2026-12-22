@@ -79,8 +79,8 @@ class Incidents:
 
     def close(self, service: str, ts: float, to_state: str, incident_id: Optional[int] = None) -> Optional[int]:
         if incident_id is None:
-            # a job incident (kind "job") belongs to the job bookkeeping, not to the service going up again
-            row = self.db.one("SELECT id FROM incidents WHERE service = ? AND closed_at IS NULL AND kind != 'job' ORDER BY opened_at DESC LIMIT 1", (service,))
+            # those of a job or told by the app that looks after the Sparks have their own bookkeeping: the service going up again does not close them
+            row = self.db.one("SELECT id FROM incidents WHERE service = ? AND closed_at IS NULL AND kind NOT IN ('job', 'house') ORDER BY opened_at DESC LIMIT 1", (service,))
             if row is None:
                 return None
             incident_id = row["id"]
@@ -89,7 +89,7 @@ class Incidents:
         return incident_id
 
     def open_for(self, service: str) -> Optional[dict[str, Any]]:
-        row = self.db.one("SELECT * FROM incidents WHERE service = ? AND closed_at IS NULL AND kind != 'job' ORDER BY opened_at DESC LIMIT 1", (service,))
+        row = self.db.one("SELECT * FROM incidents WHERE service = ? AND closed_at IS NULL AND kind NOT IN ('job', 'house') ORDER BY opened_at DESC LIMIT 1", (service,))
         return _row(row) if row else None
 
     def add_action(self, incident_id: int, action: dict[str, Any]) -> None:
@@ -290,6 +290,15 @@ def explain(item: dict[str, Any], name: str, port: Optional[int], now: float) ->
         if steps:
             sentences.append(f"Events of the job: {' → '.join(steps)} (from {events[0]['at']}).")
         return sentences
+    house = ctx.get("house") or {}
+    if item["kind"] == "house":
+        sentences.append(f"{house.get('en') or name}.")
+        if house.get("tries"):
+            sentences.append(f"It was put right after {house['tries']} {'try' if house['tries'] == 1 else 'tries'}." if item.get("closed_at") else f"Tried {house['tries']} times without luck.")
+        if house.get("detail"):
+            sentences.append(f"What it said: {house['detail']}")
+        sentences.append(f"Lasted {duration(item['closed_at'] - item['opened_at'])}, until {clock(item['closed_at'])}." if item.get("closed_at") else f"Still open ({duration(now - item['opened_at'])} so far): it needs a person.")
+        return sentences
     if item["kind"] == "restart":
         sentences.append(f"{name}{where} was restarted at {clock(item['opened_at'])}: {item['detail']}.")
     else:
@@ -298,6 +307,8 @@ def explain(item: dict[str, Any], name: str, port: Optional[int], now: float) ->
             sentences.append(f"It came back at {clock(item['closed_at'])}, after {duration(item['closed_at'] - item['opened_at'])}.")
         else:
             sentences.append(f"It is still down ({duration(now - item['opened_at'])} so far).")
+    if house.get("en"):
+        sentences.append(f"What was done on the Spark: {house['en']}.")
     if item.get("probable_cause"):
         sentences.append(f"Probable cause: {item['probable_cause']}")
     for cause in (ctx.get("causes") or [])[2:5]:
@@ -337,11 +348,22 @@ def explain_es(item: dict[str, Any], name: str, port: Optional[int], now: float)
             out.append(f"Ha fallado {job['failures']} veces; la causa es la de la última.")
         out.append(f"Se cerró el {clock(item['closed_at'])}, después de {lasted}." if item.get("closed_at") else f"Sigue abierto ({lasted}); se cierra cuando termine otro trabajo igual o a las 24 horas.")
         return out
+    house = ctx.get("house") or {}
+    if item["kind"] == "house":
+        out.append(f"{house.get('es') or name}.")
+        if house.get("tries"):
+            out.append(f"Se arregló al {'primer intento' if house['tries'] == 1 else 'intento ' + str(house['tries'])}." if item.get("closed_at") else f"Se ha intentado {house['tries']} veces sin suerte.")
+        if house.get("detail"):
+            out.append(f"Lo que decía: {house['detail']}")
+        out.append(f"Duró {lasted}, hasta el {clock(item['closed_at'])}." if item.get("closed_at") else f"Sigue abierto ({lasted}): hace falta alguien.")
+        return out
     if item["kind"] == "restart":
         out.append(f"{name}{where} se reinició el {clock(item['opened_at'])}: {item['detail']}.")
     else:
         state = lambda key: STATES_ES.get(str(key), str(key))  # noqa: E731
         out.append(f"{name}{where} pasó a {state(item['to_state'])} el {clock(item['opened_at'])} (estaba {state(item['from_state'])}; {item['detail'] or 'sin respuesta'}).")
         out.append(f"Volvió el {clock(item['closed_at'])}, después de {lasted}." if item.get("closed_at") else f"Sigue caído ({lasted}).")
+    if house.get("es"):
+        out.append(f"Lo que se hizo en la Spark: {house['es']}.")
     out += [cause["text"] for cause in (ctx.get("causes") or [])[2:5] if cause["weight"] > 0]
     return out

@@ -41,6 +41,7 @@ function Context({ item, t, lang }) {
     <div className="c-contexto">
       {(item.explanation || []).map((sentence, i) => <p key={i}>{sentence}</p>)}
       {!item.context_final && <p className="h-sub">{t("context_pending")}</p>}
+      {!item.closed_at && ctx.house?.url && <p><a className="h-btn" href={ctx.house.url} target="_blank" rel="noreferrer">{T("Abrir la vigilancia", "Open the watch")}</a></p>}
       <h3>{T("Cronología", "Timeline")}</h3>
       <Timeline item={item} lang={lang} />
       {ctx.job && (
@@ -121,7 +122,7 @@ export default function Incidents({ param }) {
   const listed = data?.incidents || [];
   const rows = alone && alone.id && alone.opened_at && !listed.some((i) => i.id === alone.id) ? [alone, ...listed] : listed;
   const current = rows.find((i) => i.id === open) || (phone() ? null : rows[0]) || null;
-  const kindOf = (item) => (item.kind === "restart" ? T("reinicio", "restart") : item.kind === "job" ? t("job_failed_chip") : item.from_state && item.to_state ? `${item.from_state} → ${item.to_state}` : "");
+  const kindOf = (item) => (item.kind === "restart" ? T("reinicio", "restart") : item.kind === "job" ? t("job_failed_chip") : item.kind === "house" ? (item.closed_at ? T("se arregló solo", "put itself right") : T("te necesita", "needs you")) : item.from_state && item.to_state ? `${item.from_state} → ${item.to_state}` : "");
   const lasted = (item) => duration((item.closed_at || now) - item.opened_at);
   const arrows = useArrows(rows, current, (i) => setOpen(i.id));
   useActions([{ id: "open-only", title: T("Ver solo los abiertos", "See only the open ones"), keywords: "abiertos open", when: !filters.open_only, run: () => apply({ open_only: true }) }]);
@@ -149,7 +150,7 @@ export default function Incidents({ param }) {
               <tbody>
                 {rows.map((item) => (
                   <tr key={item.id} aria-selected={item === current} data-elegida={item === current ? "" : undefined} onClick={() => setOpen(item.id)} data-hoard-thing={`hoard://talos/incident/${item.id}`} data-hoard-type="incident" data-hoard-title={item.name}>
-                    <td><i className="dot" style={{ background: item.open ? "var(--danger)" : item.kind === "restart" ? "var(--warn)" : "var(--ok)" }} /> <b>{item.name}</b>{item.kind === "job" && <span className="h-ins h-ins-on" data-testid="job-chip">{t("job_chip")}</span>} <span className="h-sub">{item.probable_cause}</span></td>
+                    <td><i className="dot" style={{ background: item.open ? "var(--danger)" : item.kind === "restart" ? "var(--warn)" : "var(--ok)" }} /> <b>{item.name}</b>{item.kind === "job" && <span className="h-ins h-ins-on" data-testid="job-chip">{t("job_chip")}</span>} <span className="h-sub">{(item.kind === "house" && item.context?.house?.[lang === "es" ? "es" : "en"]) || item.probable_cause}</span></td>
                     <td className="c-c2">{kindOf(item)}</td>
                     <td className="num">{clock(item.opened_at, lang)}</td>
                     <td className={`h-num num ${item.closed_at ? "" : "c-mal"}`}>{lasted(item)}</td>
@@ -164,7 +165,7 @@ export default function Incidents({ param }) {
             <button type="button" className="h-btn c-vuelve" onClick={() => setOpen(null)}>{T("Volver", "Back")}</button>
             <h2>{current.name}</h2>
             <p className={current.closed_at ? "" : "c-mal"}>{clock(current.opened_at, lang)}, {current.closed_at ? `${t("lasted")} ${lasted(current)}` : `${t("still_open")} (${lasted(current)})`}</p>
-            {current.probable_cause && <div className="c-dato"><span>{t("probable_cause")}</span><span>{current.probable_cause}</span></div>}
+            {current.probable_cause && current.kind !== "house" && <div className="c-dato"><span>{t("probable_cause")}</span><span>{current.probable_cause}</span></div>}
             <Context key={current.id} item={current} t={t} lang={lang} />
           </aside>
         )}

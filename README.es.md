@@ -62,6 +62,7 @@ Abrir por URI: el manifiesto declara `x-family.open`, así que el hub abre un ac
 
 **Servicios**
 - Comprobaciones de salud, incidencias con causas probables, registros, historial de GPU y VRAM, disponibilidad, políticas de reinicio, lista de vigilancia, detección de reinicios y un registro de auditoría de las llamadas de agentes.
+- **Las Sparks con este equipo apagado**: lo que la app que las cuida reinició, volvió a cargar o no pudo arreglar llega con el hub y queda como incidencias con sus horas de verdad. Si Talos vio la misma caída, es una sola incidencia.
 - El detalle de una incidencia ofrece una **cronología** con la apertura y el cierre, servicios relacionados, muestras de GPU, registros y acciones. Desde cada entrada puedes ir a su evidencia.
 - Sitios públicos: disponibilidad, certificados TLS, caducidad de dominios y DNS. Un sitio puede activar una auditoría SEO/GEO programada (`seo_interval_h`, de 1 a 720 horas): la primera con éxito es la referencia, las siguientes se comparan con la anterior y con la referencia, y una caída de puntuación o un hallazgo crítico nuevo genera un aviso en el bus de la familia. Las categorías que no se pudieron medir nunca cuentan como empeoramiento.
 

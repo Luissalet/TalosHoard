@@ -51,6 +51,10 @@ En **Reuniones y procedimientos**, «Enviar compromisos a People» llama a la im
 - Incógnitas explícitas: intención no visible, estados no observados, clics sin elemento, huecos, pegados no vistos.
 - Es solo un borrador: no ejecuta nada en el ordenador observado.
 
+## Incidencias de las Sparks
+
+Las de tipo `house` las cuenta Prometheus: qué se cayó o se colgó en una Spark, qué se hizo y si hace falta alguien. Salen en `svc_incidents` y `svc_why_down` como las demás, también las de los días con el PC apagado. Para actuar, `house_status` y `house_act` de Prometheus.
+
 ## Cronología de incidencias
 
 En Servicios → Incidencias, el detalle ordena las pruebas disponibles por hora. La cronología aparece en `GET /services/api/incidents/<id>` y en el campo `timeline` de `svc_why_down`. Las entradas sin hora se mantienen al final.

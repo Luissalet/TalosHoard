@@ -28,6 +28,8 @@ def _title(name: str, item: dict[str, Any]) -> str:
         return f"{name}: job failed — {label}"[:200]
     if kind == "site":
         return f"{name}: public site is down"[:200]
+    if kind == "house":
+        return str(((item.get("context") or {}).get("house") or {}).get("es") or name)[:200]
     state = item.get("to_state") or "down"
     return f"{name} is {state}"[:200]
 

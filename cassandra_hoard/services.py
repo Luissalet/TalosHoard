@@ -13,6 +13,7 @@ from .db import Database
 from .faustus_attention import Watcher as FaustusWatcher
 from .gpu import GpuReader
 from .hoard_link import tokens
+from .house_incidents import HouseIncidents
 from .incidents import Incidents
 from .job_incidents import JobIncidents
 from .logs import LogStore
@@ -56,7 +57,7 @@ class Services:
         self.job_incidents = JobIncidents(self.db, self.incidents, clock_fn=clock_fn)
         # The family bus, mirrored for good: what the assistant and the apps did.
         self.bus = BusMirror(self.db, config.hub_url, clock_fn=clock_fn, incidents=self.incidents, emit=self._emit_event,
-                             job_incidents=self.job_incidents if config.job_incidents else None,
+                             job_incidents=self.job_incidents if config.job_incidents else None, house_incidents=HouseIncidents(self.db, self.incidents),
                              service_kind=lambda sid: ("site" if sid.startswith(SITE_PREFIX)
                                                        else self.registry.get(sid).kind if self.registry.get(sid) else None),
                              **(bus_kwargs or {}))

@@ -62,6 +62,7 @@ Open by URI: the manifest declares `x-family.open`, so the hub opens final minut
 
 **Services**
 - Health checks, incidents with probable causes, logs, GPU and VRAM history, uptime, restart policies, a watch list, reboot detection and an audit trail of agent calls.
+- **The Sparks while this machine is off**: what the app that looks after them restarted, reloaded or could not put right arrives with the hub and becomes incidents with the times they really had. If Talos saw the same fall, it stays one incident.
 - An incident's **timeline** puts its opening, closure, related services, GPU samples, log lines and actions in order. Each evidence entry can jump to its source.
 - Public sites: uptime, TLS certificates, domain expiry and DNS. A site can opt in to a scheduled SEO/GEO audit (`seo_interval_h`, 1 to 720 hours): the first success is the baseline, later runs are compared with the previous run and the baseline, and a drop in score or a new critical finding raises an alert on the family bus. Categories that could not be measured never count as a worsening.
 

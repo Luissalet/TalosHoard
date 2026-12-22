@@ -51,10 +51,12 @@ SECRET_FOLDERS = ("data", "data-demo", ".venv", "venv")
 class BusMirror:
     def __init__(self, db: Any, hub_url: str, *, clock_fn: Callable[[], float] = time.time, poll_s: float = POLL_S,
                  client: Optional[httpx.Client] = None, incidents: Any = None, emit: Optional[Callable[..., Any]] = None,
-                 service_kind: Optional[Callable[[str], Optional[str]]] = None, job_incidents: Any = None):
+                 service_kind: Optional[Callable[[str], Optional[str]]] = None, job_incidents: Any = None, house_incidents: Any = None):
         self.db = db
         #: ``process(events)`` opens/closes the incidents of failed jobs from the events just stored; ``expire()`` closes old ones
         self._job_incidents = job_incidents
+        #: ``process(events)`` keeps what the app that looks after the Sparks tells
+        self._house_incidents = house_incidents
         #: ``service id -> app | external | user``: what a hub rule needs to know whether ``start_app``
         #: can do anything about the incident (only a hub-managed ``app`` can be started by the hub).
         self._service_kind = service_kind
@@ -117,6 +119,8 @@ class BusMirror:
                 self._job_incidents.process(fresh)
             except Exception:  # noqa: BLE001
                 log.exception("job incidents failed")
+        if fresh and self._house_incidents is not None:
+            self._house_incidents.process(fresh)
         return n
 
     # ---------- syncing ----------
@@ -160,7 +164,7 @@ class BusMirror:
         if self._incidents is None or self._emit is None:
             return 0
         sent = 0
-        rows = self.db.query("SELECT id, service, kind, opened_at, closed_at, to_state, detail, probable_cause FROM incidents ORDER BY id DESC LIMIT 50")
+        rows = self.db.query("SELECT id, service, kind, opened_at, closed_at, to_state, detail, probable_cause FROM incidents WHERE kind != 'house' ORDER BY id DESC LIMIT 50")
         for r in rows:
             iid = int(r["id"])
             is_open = r["closed_at"] is None
@@ -191,7 +195,7 @@ class BusMirror:
         notify rule dedupes on it, so a flapping app sends one notification per run."""
         burst, count, start = incident_id, 1, opened_at
         try:
-            rows = self.db.query("SELECT id, opened_at, closed_at FROM incidents WHERE service = ? AND id < ? AND kind NOT IN ('restart', 'job') "
+            rows = self.db.query("SELECT id, opened_at, closed_at FROM incidents WHERE service = ? AND id < ? AND kind NOT IN ('restart', 'job', 'house') "
                                  "ORDER BY id DESC LIMIT 200", (service, incident_id))
         except Exception:  # noqa: BLE001
             rows = []
