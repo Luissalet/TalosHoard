@@ -87,7 +87,7 @@ def test_guard_rejects_null_origin_on_write(client):
     assert r.status_code == 403
 
 
-def test_agent_surface_is_exactly_the_fourteen_tools_plus_seven_audio_tools(client):
+def test_agent_surface_is_exactly_the_fourteen_tools_plus_the_audio_tools(client):
     agent_paths = sorted(
         {getattr(r, "path", "") for r in client.app.routes if getattr(r, "path", "").startswith("/api/agent/")}
     )
@@ -98,7 +98,7 @@ def test_agent_surface_is_exactly_the_fourteen_tools_plus_seven_audio_tools(clie
         [f"/api/agent/{t}" for t in (
             "activity_now", "activity_where_was_i", "activity_project_resume", "activity_timeline", "activity_summary",
             "activity_search", "activity_recent_files", "activity_projects", "activity_pause",
-            "recall", "recall_search", "sources_status", "activity_agents_day", "activity_procedure_draft", "scribe_minutes", "minutes_get", "scribe_import_file",
+            "recall", "recall_search", "sources_status", "activity_agents_day", "activity_procedure_draft", "scribe_minutes", "scribe_voices", "minutes_get", "scribe_import_file",
             "transcribe_file", "transcribe_engines", "transcribe_status", "transcribe_cancel",
         )] + ["/api/agent/tools", "/api/agent/call"]
     )
