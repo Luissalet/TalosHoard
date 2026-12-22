@@ -196,3 +196,16 @@ def test_dock_frames_from_a_known_faustus_origin_only(tmp_path, quiet_engines):
         assert page.get("/", headers={**framed, "referer": "http://127.0.0.1:1/"}).status_code != 403
         assert page.get("/", headers={**framed, "referer": "https://evil.example/"}).status_code == 403
         assert page.get("/", headers={**framed, "sec-fetch-dest": "embed", "referer": "http://127.0.0.1:1/"}).status_code == 403
+
+
+def test_choices_left_empty_by_a_power_cut_do_not_stop_the_app(tmp_path):
+    from talos_hoard.runtime import keep_choices, read_choices
+
+    path, saved = tmp_path / "modules.json", {"enabled": ["uno"], "data_paths": {"uno": "E:/otra carpeta"}}
+    assert read_choices(path) == {}
+    keep_choices(path, saved)
+    for broken in (b"", b'{"enab', bytes(40)):
+        path.write_bytes(broken)
+        assert read_choices(path) == saved
+    (tmp_path / "modules.last.json").unlink()
+    assert read_choices(path) == {} and (tmp_path / "modules.broken.json").exists()

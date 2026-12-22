@@ -23,6 +23,8 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, StrictBool
 
+from funes_hoard.hoard_link.atomic import write_json_atomic
+
 
 class Toggle(BaseModel):
     enabled: StrictBool
@@ -106,6 +108,26 @@ def link_health_definition(product):
             "annotations": {"readOnlyHint": True, "idempotentHint": True, "openWorldHint": False}}
 
 
+def read_choices(path):
+    """Which modules are on and where each one keeps its data. A power cut can leave this file empty: then its twin is read,
+    and without one the app opens with everything off instead of not opening."""
+    for one in (path, path.with_name("modules.last.json")):
+        try:
+            saved = json.loads(one.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(saved, dict):
+            return saved
+    if path.exists():
+        path.replace(path.with_name("modules.broken.json"))
+    return {}
+
+
+def keep_choices(path, payload):
+    write_json_atomic(path, payload)
+    write_json_atomic(path.with_name("modules.last.json"), payload)
+
+
 def create_runtime(*, name, product, root, data_dir, specs, factory, port):
     root, data_dir = Path(root), Path(data_dir)
     data_dir.mkdir(parents=True, exist_ok=True)
@@ -114,7 +136,9 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
         token_path.write_text(secrets.token_hex(32), encoding="utf-8")
     token = token_path.read_text(encoding="utf-8").strip()
     settings_path = data_dir / "modules.json"
-    saved = json.loads(settings_path.read_text(encoding="utf-8")) if settings_path.exists() else {}
+    saved = read_choices(settings_path)
+    if saved:
+        keep_choices(settings_path, saved)
     paths = saved.get("data_paths", {})
     modules = {s["id"]: Module(s, paths.get(s["id"], data_dir / s["id"]), factory) for s in specs}
     for key, module in modules.items():
@@ -188,9 +212,7 @@ def create_runtime(*, name, product, root, data_dir, specs, factory, port):
         payload = {"enabled": [k for k, m in modules.items() if m.desired], "data_paths": paths}
         if knowledge is not None:
             payload["knowledge"] = {"publish": knowledge.mode}
-        temp = settings_path.with_suffix(".tmp")
-        temp.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
-        temp.replace(settings_path)
+        keep_choices(settings_path, payload)
 
     async def knowledge_loop():
         # Push mode only: replay the knowledge outbox and send meeting minutes that became final.
