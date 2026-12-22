@@ -389,6 +389,16 @@ def test_markdown_has_the_minutes_with_evidence_and_the_export_puts_them_first(e
     assert "Acta" not in render("txt", session, env.sessions.segments(sid), minutes)
 
 
+def test_the_text_of_the_minutes_carries_what_the_person_marked(env):
+    """«Apunta eso»: it was shown on the page and missing from the file, the export and the copy filed as a paper."""
+    session = env.sessions.get(make_session(env))
+    acta = {"marks": [{"text": "Los bocetos, el 8 de enero", "start_s": 63.0, "frames": []}, {"text": "", "start_s": 70.0, "frames": []}],
+            "missing": ["00:10–00:20: pausa"]}
+    md = render_minutes_md(session, {"summary": "", "decisions": [], "action_items": [], "stats": {"acta": acta}})
+    assert "## Marcas\n\n- `01:03` Los bocetos, el 8 de enero\n\n## Tramos que faltan" in md
+    assert "Marcas" not in render_minutes_md(session, {"summary": "", "decisions": [], "action_items": []})
+
+
 def test_settings_have_auto_minutes_on_by_default(env):
     assert env.settings.get().auto_minutes is True
     assert env.settings.update({"auto_minutes": False}).auto_minutes is False

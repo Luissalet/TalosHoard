@@ -885,6 +885,8 @@ def render_minutes_md(session: dict, minutes: dict, heading: int = 1, chapters: 
         lines += ["", f"{sub} Propuestas y rectificaciones", ""] + [f"- {r['text']}" for r in extra["rectifications"]]
     if minutes.get("open_questions"):
         lines += ["", f"{sub} Preguntas abiertas", ""] + [f"- {q}" for q in minutes["open_questions"]]
+    if extra.get("marks"):
+        lines += ["", f"{sub} Marcas", ""] + [f"- `{hms(m['start_s'])}` {m['text']}" for m in extra["marks"] if m.get("text")]
     if extra.get("missing"):
         lines += ["", f"{sub} Tramos que faltan", ""] + [f"- {line}" for line in extra["missing"]]
     return "\n".join(lines).rstrip() + "\n"
