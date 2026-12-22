@@ -117,7 +117,7 @@ class Config:
             hung_after_s=env_float("CASSANDRA_HUNG_AFTER_S", default=60.0, minimum=0.0, maximum=3600.0),
             auto_restart=env_flag("CASSANDRA_AUTO_RESTART", True),
             agent_commands=env_flag("CASSANDRA_AGENT_COMMANDS"),
-            hub_url=(env_str("CASSANDRA_HUB_URL") or DEFAULT_HUB_URL).rstrip("/"),
+            hub_url=(env_str("CASSANDRA_HUB_URL") or env_str("HOARD_HUB_URL") or DEFAULT_HUB_URL).rstrip("/"),
             faustus_python=env_str("CASSANDRA_FAUSTUS_PYTHON") or "",
             gpu=env_flag("CASSANDRA_GPU", True),
             autostart=env_flag("CASSANDRA_AUTOSTART", True),
