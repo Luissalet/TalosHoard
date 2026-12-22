@@ -12,7 +12,7 @@ from datetime import date, datetime
 
 from funes_hoard.hoard_link import fam_proposals
 from funes_hoard.hoard_link.agentkit import AppError
-from funes_hoard.hoard_link.fam_proposals import MISSING
+from funes_hoard.hoard_link.fam_proposals import MISSING, rehearsing
 
 from . import meeting_commitments
 from .due_dates import resolve_due
@@ -139,7 +139,7 @@ def apply_recording(svc, ref, value):
             raise LookupError("That voice is not in the transcript any more.")
         if value in now.values():
             raise AppError("conflict", f"Ya habla alguien con el nombre «{value}»; juntar dos voces no se puede deshacer.")
-        svc.sessions.rename_speaker(ref.id, now[parts[1]], value)
+        svc.voices.name(ref.id, now[parts[1]], value, remember=not rehearsing())
         return None
     if parts[0] == "lines" and len(parts) == 2:
         if value is MISSING:

@@ -9,6 +9,7 @@ import { FamilyLinksOf } from "../components/FamilyLinks.jsx";
 import Minutes from "../components/Minutes.jsx";
 import Talk from "../components/Talk.jsx";
 import Track from "../components/Track.jsx";
+import VoicesBar, { useVoices, VoicesAsk } from "../components/Voices.jsx";
 import { Confirm, StatusChip } from "../components/ui.jsx";
 import { fmtDateTime, fmtDuration, KIND_LABEL, speakerName, SPHERE_LABEL } from "../format.js";
 import { useLive } from "../live.js";
@@ -93,9 +94,18 @@ export default function Sesion() {
     const back = change.text === "" ? () => api.restoreLine(id, before) : () => api.correctLines(id, [{ id: change.id, text: before.text, speaker: before.speaker }]);
     notify(change.text === "" ? T("Línea quitada.", "Line removed.") : T("Línea corregida.", "Line corrected."), [{ title: T("Deshacer", "Undo"), run: async () => take(await act(back)) }]);
   }, [id, act]); // eslint-disable-line react-hooks/exhaustive-deps
-  const rename = async (from, to) => {
-    if (!take(await act(() => api.renameVoice(id, from, to)))) return;
-    notify(T(`${speakerName(from)} es ${to}.`, `${speakerName(from)} is ${to}.`), [{ title: T("Deshacer", "Undo"), run: async () => take(await act(() => api.renameVoice(id, to, from))) }]);
+  const [voices, setVoices] = useVoices(id, done, (view) => {
+    if (view && view.state === "failed") { notify(view.error); return; }
+    load();
+    notify(T("Voces separadas.", "Voices told apart."), [{ title: T("Deshacer", "Undo"), run: async () => { const back = take(await act(() => api.joinVoices(id))); if (back) setVoices(back.voices); } }]);
+  });
+  const separate = async () => { const view = await act(() => api.separateVoices(id)); if (view) setVoices(view); };
+  const refuse = async (speaker) => { const view = await act(() => api.refuseVoice(id, speaker)); if (view) setVoices(view); };
+  const rename = async (from, to, uri) => {
+    const named = take(await act(() => api.renameVoice(id, from, to, uri)));
+    if (!named) return;
+    setVoices(named.voices);
+    notify(T(`${speakerName(from)} es ${to}.`, `${speakerName(from)} is ${to}.`), [{ title: T("Deshacer", "Undo"), run: async () => { const back = take(await act(() => api.renameVoice(id, to, from))); if (back) setVoices(back.voices); } }]);
   };
 
   const save = async (patch, message) => {
@@ -110,6 +120,7 @@ export default function Sesion() {
     { id: "write", title: minutes.current?.has ? T("Volver a escribir el acta", "Write the minutes again") : T("Escribir el acta", "Write the minutes"), keywords: "acta resumen minutes", when: done && !!minutes.current?.can, run: () => minutes.current.generate() },
     { id: "copy", title: T("Copiar el acta", "Copy the minutes"), keywords: "acta markdown", when: !!minutes.current?.has, run: () => minutes.current.copy() },
     { id: "send", title: T("Enviar los compromisos a Kafka y People", "Send the commitments to Kafka and People"), keywords: "plazos citas agenda", when: !!minutes.current?.has, run: () => minutes.current.send() },
+    { id: "voices", title: T("Separar las voces", "Tell the voices apart"), keywords: "hablantes quién habla speakers", when: done && !!voices && voices.can && voices.state !== "working" && !voices.voices.length, run: separate },
     { id: "find", title: T("Buscar en esta reunión", "Search in this meeting"), keywords: "buscar texto", run: () => go(search) },
     { id: "delete", title: T("Borrar esta reunión", "Delete this meeting"), keywords: "borrar eliminar", when: !recording, run: () => setConfirm(true) },
   ]);
@@ -153,6 +164,7 @@ export default function Sesion() {
         {session.status === "processing" && <p className="h-aviso"><span className="h-carga">{T("Transcribiendo la sesión completa", "Transcribing the whole session")}</span></p>}
         {done && lines.length > 0 && (
           <Track ref={track} sessionId={id} session={session} segments={lines} sound={!silent} moments={moments} chapters={(chapters && chapters.chapters) || []} onTime={setTime} onPlaying={setPlaying} onRename={rename}
+            voicesBar={<VoicesBar state={voices} onSeparate={separate} />} asked={<VoicesAsk state={voices} onName={rename} onRefuse={refuse} />}
             chaptersBar={<ChaptersBar sessionId={id} state={chapters} setState={setChapters} notify={notify} />} />
         )}
         {done && !lines.length && !silent && <audio className="a-solo" controls preload="metadata" src={api.audioUrl(id)} />}

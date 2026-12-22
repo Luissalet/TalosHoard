@@ -5,7 +5,7 @@ const pad = (n) => String(n).padStart(2, "0");
 export const KIND_LABEL = { meeting: T("Reunión", "Meeting"), interview: T("Entrevista", "Interview"), note: T("Nota de voz", "Voice note"), other: T("Otro", "Other") };
 export const STATUS_LABEL = { recording: T("Grabando", "Recording"), processing: T("Transcribiendo", "Transcribing"), done: T("Lista", "Ready"), failed: T("Error", "Error") };
 export const SPEAKER_LABEL = { yo: T("Yo", "Me"), otros: T("Otros", "Others"), S1: T("Voz", "Voice") };
-export const speakerName = (name) => SPEAKER_LABEL[name] || name || "";
+export const speakerName = (name) => SPEAKER_LABEL[name] || (name || "").replace(/^Voz (?=\d+$)/, T("Voz ", "Voice "));
 export const SPHERE_LABEL = { personal: "Personal", work: T("Trabajo", "Work"), freelance: T("Autónomo", "Freelance") };
 
 /** «mar, 22 dic», with the words it was said with when they add something. */

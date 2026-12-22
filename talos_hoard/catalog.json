@@ -2948,7 +2948,7 @@
           "type": "string"
         },
         "speaker": {
-          "description": "The voice as the transcript calls it now (otros, S1, a name)",
+          "description": "The voice as the transcript calls it now (otros, S1, Voz 2, a name)",
           "maxLength": 60,
           "minLength": 1,
           "title": "Speaker",
@@ -2959,6 +2959,20 @@
           "minLength": 1,
           "title": "Name",
           "type": "string"
+        },
+        "uri": {
+          "default": "",
+          "description": "Address of the person in People, when known",
+          "maxLength": 400,
+          "pattern": "^(hoard://.*)?$",
+          "title": "Uri",
+          "type": "string"
+        },
+        "remember": {
+          "default": true,
+          "description": "Recognise this voice in other recordings",
+          "title": "Remember",
+          "type": "boolean"
         }
       },
       "required": [
@@ -2967,6 +2981,62 @@
         "name"
       ],
       "title": "SpeakerArgs",
+      "type": "object"
+    },
+    "module": "audio"
+  },
+  {
+    "name": "scribe_voices",
+    "description": "Tell the voices of a recording apart and say who each one may be. Separar las voces, quién habla.\nThe lines of «otros» (or of a single track) become «Voz 1», «Voz 2»…, cut where people change, and each voice that sounds like somebody named before comes with `maybe` {name, confidence}: a question for the person, never a fact. Name a voice with scribe_speaker and it is remembered for the next recordings; not_person takes a wrong proposal away; undo puts the transcript back. Runs in Boltagon on this computer, without internet; about a minute and a half for an hour of sound.\nSinónimos: quién dijo qué, separar hablantes, diarización, de quién es la voz, varias personas en otros.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "properties": {
+        "session_id": {
+          "title": "Session Id",
+          "type": "string"
+        },
+        "separate": {
+          "default": true,
+          "description": "Tell the voices apart if they are not yet; false only reads what there is",
+          "title": "Separate",
+          "type": "boolean"
+        },
+        "again": {
+          "default": false,
+          "description": "Do it once more even if they are already apart",
+          "title": "Again",
+          "type": "boolean"
+        },
+        "not_person": {
+          "default": "",
+          "description": "A voice («Voz 2») whose proposed name is wrong",
+          "maxLength": 60,
+          "title": "Not Person",
+          "type": "string"
+        },
+        "undo": {
+          "default": false,
+          "description": "Put the transcript back as it was before",
+          "title": "Undo",
+          "type": "boolean"
+        },
+        "wait_s": {
+          "default": 60,
+          "maximum": 150,
+          "minimum": 0,
+          "title": "Wait S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "session_id"
+      ],
+      "title": "VoicesArgs",
       "type": "object"
     },
     "module": "audio"

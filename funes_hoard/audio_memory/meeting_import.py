@@ -24,6 +24,7 @@ from funes_hoard.hoard_link import family
 from .due_dates import resolve_due
 from .merge import Labelled
 from .minutes import _ME_WORDS, _NOT_NAMES
+from .store import VOICE_LABEL
 
 ORIGIN = "baird"
 _SECTIONS = (
@@ -41,6 +42,9 @@ _NOBODY = re.compile(r"^(?:responsable\s+)?(?:sin\s+(?:asignar|responsable|ident
 _NOT_PEOPLE = {"llamada", "call", "sin identificar", "unknown", "otros", "equipo"}
 _CLOCK = re.compile(r"(?<![\d-])(\d{1,2}):(\d{2})(?::(\d{2}))?(?![\d-])")
 _FRAME = re.compile(r"\b(?:imagen|image|captura)\s+(f\d+)\b", re.I)
+# Baird says who said each thing; here that comes from the line of its moment.
+_SAID = re.compile(r"\s*\bLo (?:dijo|dije|dijeron|dijimos) [^.]{1,200}\.?\s*$")
+_PEOPLE = re.compile(r"^\s*(?:participantes|asistentes|participants|attendees)\s*:\s*(.+?)\.?\s*$", re.I)
 _SPLIT = re.compile(r"\s+(?:—|–|·|\||-)\s+|;\s+")
 # What a correction left behind ("antes era el 15", "en vez del martes", "no el lunes") is not the day of the agreement.
 _BEFORE = re.compile(r"\(?\b(?:antes\s+(?:era|estaba|iba|dec[ií]a)|en\s+(?:vez|lugar)\s+de|y\s+no|ya\s+no|no\s+(?:el|para|al)|instead\s+of|previously|not\s+on)\b[^.;()]*\)?", re.I)
@@ -78,7 +82,8 @@ def _marks(text: str) -> tuple[str, float | None, list[str]]:
         return f"({rest})" if len(rest) > 3 else ""
 
     text = re.sub(r"[\[(`]([^\])`\[(]*)[\])`]", take, text)
-    return re.sub(r"\s+([.,;:])", r"\1", " ".join(text.split())), (moments[0] if moments else None), list(dict.fromkeys(frames))
+    text = _SAID.sub("", " ".join(text.split()))
+    return re.sub(r"\s+([.,;:])", r"\1", text), (moments[0] if moments else None), list(dict.fromkeys(frames))
 
 
 def _person(text: str) -> str | None:
@@ -89,6 +94,8 @@ def _person(text: str) -> str | None:
         return "yo"
     if _NOBODY.match(low) or low in _NOT_PEOPLE or "sin identificar" in low:
         return ""
+    if VOICE_LABEL.match(text):
+        return text
     if re.fullmatch(_NAME, text) and text.split()[0].lower() not in _NOT_NAMES:
         return text
     return None
@@ -209,13 +216,19 @@ def parse_minutes(markdown: str, day: date) -> dict:
                 continue
             current = _section(heading.group(2))
             continue
+        people = _PEOPLE.match(line) if current == "summary" else None
+        if people:
+            sections.setdefault("participants", []).append(people.group(1))
+            continue
+        if re.fullmatch(r"\s*_[^_]+_\s*", line):
+            continue  # a note about how the minutes were written, not something of the meeting
         sections.setdefault(current, []).append(line)
     read = {name: [_agreement(text, day) for text in _entries(sections.get(name, []))] for name in ("decisions", "tasks")}
     read["rectifications"] = [dict(zip(("text", "start_s", "frames"), _marks(text.replace("**", "")))) for text in _entries(sections.get("rectifications", []))]
     plain = {name: [_marks(text)[0].replace("**", "") for text in _entries(sections.get(name, []))] for name in ("summary", "questions", "participants")}
     missing = [" ".join(text.split()) for text in _entries(sections.get("missing", []))]
     return {"title": title, "summary": plain["summary"], "questions": plain["questions"],
-            "participants": [p for text in plain["participants"] for p in re.split(r"[,;]\s*", text) if p], "missing": missing,
+            "participants": [p for text in plain["participants"] for p in re.split(r"[,;]\s*|\s+(?:y|and)\s+", re.sub(r"\s*\([^)]*\)", "", text)) if p and not VOICE_LABEL.match(p)], "missing": missing,
             **{name: [item for item in items if item["text"]] for name, items in read.items()}}
 
 
@@ -240,7 +253,7 @@ def parse_events(events: list[dict]) -> dict:
         elif kind == "transcript" and data.get("final"):
             lines[data.get("utterance")] = {"t0": float(event["t0"]), "t1": float(event.get("t1") or event["t0"]), "channel": event.get("source"),
                                             "label": str(data.get("label") or ""), "text": " ".join(str(data.get("text") or "").split()),
-                                            "frame": data.get("frame"), "out": bool(data.get("echo_of") or data.get("command") or data.get("discarded"))}
+                                            "frame": data.get("frame"), "parts": data.get("parts") or [], "out": bool(data.get("echo_of") or data.get("command") or data.get("discarded"))}
         elif kind == "mark":
             marks.append({"t0": float(event.get("t0") or 0), "note": str(data.get("note") or ""), "text": str(data.get("text") or ""), "frame": data.get("frame_then")})
         elif kind == "minutes" and data.get("markdown"):
@@ -250,11 +263,15 @@ def parse_events(events: list[dict]) -> dict:
     kept = sorted((line for line in lines.values() if line["text"] and not line["out"]), key=lambda line: line["t0"])
     segments = []
     for line in kept:
-        person = _person(line["label"])
-        speaker = "yo" if line["channel"] == "mic" and person in (None, "", "yo") else person or "otros"
-        start = max(0.0, line["t0"] - started)
-        segments.append({"start_s": round(start, 2), "end_s": round(max(start + 0.2, line["t1"] - started), 2), "speaker": speaker,
-                         "text": line["text"], "frame": line["frame"]})
+        # Baird tells the voices of the call apart: a line where people change comes in parts, each with its moment.
+        parts = [p for p in line["parts"] if p.get("text")] if len(line["parts"]) > 1 else []
+        parts = [{"t0": float(p.get("t0") or line["t0"]), "label": str(p.get("label") or ""), "text": " ".join(str(p["text"]).split())} for p in parts] or [line]
+        for part, after in zip(parts, [*parts[1:], None]):
+            person = _person(part["label"])
+            speaker = "yo" if line["channel"] == "mic" and person in (None, "", "yo") else person or "otros"
+            start, end = max(0.0, part["t0"] - started), (after["t0"] if after else line["t1"]) - started
+            segments.append({"start_s": round(start, 2), "end_s": round(max(start + 0.2, end), 2), "speaker": speaker,
+                             "text": part["text"], "frame": line["frame"]})
     return {"ref": f"baird:{session}" if session else "", "started_at": started, "ended_at": ended, "segments": segments, "markdown": markdown,
             "marks": [{**mark, "start_s": round(max(0.0, mark["t0"] - started), 2)} for mark in marks] if started is not None else [],
             "missing": [f"{g.get('from')}–{g.get('to')}: {g.get('why')}" for g in missing if isinstance(g, dict)]}

@@ -26,6 +26,7 @@ from funes_hoard.hoard_link import family
 from . import minutes_revisions
 from .follow_up import item_key, set_resolved, with_ids as identified
 from .minutes import _ME_WORDS
+from .store import VOICE_LABEL
 
 TARGETS = ("kafka", "people")
 FLOW = "talos.meeting-commitments"
@@ -51,7 +52,7 @@ def _is_me(name) -> bool:
 
 def with_ids(items: list[dict]) -> list[dict]:
     """The action items with their stable id and address fields (``id``, ``firm``)."""
-    return [{**item, "firm": bool(item.get("owner") and item.get("due_date"))} for item in identified(items)]
+    return [{**item, "firm": bool(item.get("owner") and item.get("due_date") and not VOICE_LABEL.match(item["owner"]))} for item in identified(items)]
 
 
 def firm_commitments(minutes: dict) -> list[dict]:

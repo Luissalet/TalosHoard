@@ -255,9 +255,14 @@ class LinesBody(BaseModel):
     changes: list[LineBody] = Field(..., min_length=1, max_length=500)
 
 
-class SpeakerBody(BaseModel):
+class VoiceBody(BaseModel):
     speaker: str = Field(..., min_length=1, max_length=60)
+
+
+class SpeakerBody(VoiceBody):
     name: str = Field(..., min_length=1, max_length=60)
+    uri: str = Field("", max_length=400, pattern=r"^(hoard://.*)?$")
+    remember: bool = True
 
 
 @router.patch("/{session_id}/segments")
@@ -289,10 +294,51 @@ def rename_speaker(request: Request, session_id: str, body: SpeakerBody):
     svc = services(request)
     require_session(svc, session_id)
     try:
-        changed = svc.sessions.rename_speaker(session_id, body.speaker, body.name)
+        changed = svc.voices.name(session_id, body.speaker, body.name, uri=body.uri or None, remember=body.remember)
     except (LookupError, ValueError) as error:
         raise _lookup(error) from error
-    return {"changed": changed, "segments": svc.sessions.segments(session_id)}
+    return {"changed": changed, "segments": svc.sessions.segments(session_id), "voices": svc.voices.view(session_id)}
+
+
+@router.get("/{session_id}/voices")
+def get_voices(request: Request, session_id: str):
+    """The voices of a session, who each one may be and how the work of telling them apart is going."""
+    svc = services(request)
+    require_session(svc, session_id)
+    return svc.voices.view(session_id)
+
+
+@router.post("/{session_id}/voices", status_code=202)
+def separate_voices(request: Request, session_id: str):
+    """Tell the voices apart, in the background; poll GET until ``state`` is not ``working``."""
+    svc = services(request)
+    session = require_session(svc, session_id)
+    if session["status"] != "done":
+        raise HTTPException(409, "The session is not transcribed yet.")
+    return svc.voices.schedule(session_id)
+
+
+@router.post("/{session_id}/voices/refuse")
+def refuse_voice(request: Request, session_id: str, body: VoiceBody):
+    """The name proposed for a voice is wrong."""
+    svc = services(request)
+    require_session(svc, session_id)
+    try:
+        return svc.voices.refuse(session_id, body.speaker)
+    except LookupError as error:
+        raise _lookup(error) from error
+
+
+@router.post("/{session_id}/voices/undo")
+def join_voices(request: Request, session_id: str):
+    """The transcript as it was before telling its voices apart."""
+    svc = services(request)
+    require_session(svc, session_id)
+    try:
+        view = svc.voices.undo(session_id)
+    except LookupError as error:
+        raise _lookup(error) from error
+    return {"segments": svc.sessions.segments(session_id), "voices": view}
 
 
 class LinkBody(BaseModel):

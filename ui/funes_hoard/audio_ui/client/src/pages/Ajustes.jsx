@@ -105,6 +105,9 @@ export default function Ajustes() {
 
       <section className="panel mb-5">
         <h2 className="text-[17px] font-semibold">Acta de reuniones</h2>
+        <Row label="Separar las voces al terminar" help="Distingue a las personas de la otra pista y propone quién es cada una. Lo hace Boltagon, en este equipo.">
+          <Switch checked={settings.separate_voices} label="Separar las voces" onChange={(v) => save({ separate_voices: v })} />
+        </Row>
         <Row label="Escribir el acta al terminar" help="Cuando una reunión o entrevista acaba de transcribirse, el modelo local escribe el acta (resumen, decisiones y compromisos con su cita) y avisa a las demás apps. Necesita un modelo de lenguaje cargado en Faustus u Ollama; si no hay, se puede generar a mano más tarde.">
           <Switch checked={settings.auto_minutes} label="Acta automática" onChange={(v) => save({ auto_minutes: v })} />
         </Row>

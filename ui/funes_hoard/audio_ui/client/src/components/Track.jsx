@@ -78,7 +78,7 @@ function Ruler({ total }) {
 }
 
 /** The meeting on its clock: chapters, a lane for each voice, what was on the screen and what was copied; and the player. */
-export default function Track({ ref, sessionId, session, segments, chapters, chaptersBar, moments, sound, onTime, onPlaying, onRename }) {
+export default function Track({ ref, sessionId, session, segments, chapters, chaptersBar, voicesBar, asked, moments, sound, onTime, onPlaying, onRename }) {
   const audio = useRef(null);
   const box = useRef(null);
   const clock = useRef(null);
@@ -186,9 +186,11 @@ export default function Track({ ref, sessionId, session, segments, chapters, cha
           </>
         )}
         <span className="h-crece" />
+        {voicesBar}
         {chaptersBar}
         {sound && <a className="h-btn h-btn-0 h-btn-s" href={api.audioUrl(sessionId)} download>{T("Descargar audio", "Download audio")}</a>}
       </div>
+      {asked}
       <div className="a-mesa" ref={box} onPointerDown={drag}>
         <div className="a-nombres">
           {chapters?.length > 0 && <div style={{ height: 22 }} />}

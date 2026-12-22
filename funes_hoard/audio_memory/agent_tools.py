@@ -27,7 +27,7 @@ AGENT_INSTRUCTIONS = """Funes Audio records the user's meetings, interviews and 
 Quote transcripts as transcripts: automatic speech recognition may contain errors, so never present a line as a verbatim fact and prefer "según la transcripción".
 Always give timestamps (mm:ss) and the session title when citing what someone said; the user can jump to that moment.
 Never summarise a session you have not read with scribe_transcript; scribe_sessions only gives titles and first lines. Page through long transcripts with from_s/to_s until you have read what the user asked about.
-Speaker labels "yo" and "otros" come from the audio channel (microphone vs. system loopback), not from voice recognition: "otros" may be several people. "S1" means a single-track recording with no speaker information.
+Speaker labels "yo" and "otros" come from the audio channel (microphone vs. system loopback): "otros" may be several people and "S1" is a single track with no speaker information. scribe_voices tells those voices apart: "Voz 2" is one person nobody has named yet, and a `maybe` name is a guess to ask about, with its confidence.
 Never start a recording unless the user explicitly asks for it in the current message. When you start one, say clearly that recording has started and how to stop it (scribe_stop or the app). scribe_delete is permanent: confirm first.
 Prefer scribe_search to find a topic across sessions, then scribe_transcript around the hit for context.
 scribe_minutes gives the minutes (acta) of a transcribed session: summary, decisions, action items and open questions. They were written by a local model and checked against the transcript; every action item carries a literal quote with its time, so cite that quote and time, and say "según el acta" rather than presenting the summary as certain. status "no_model" means no local language model is available: say so, never write minutes yourself as if they were stored ones.
@@ -95,8 +95,19 @@ class CorrectArgs(BaseModel):
 
 class SpeakerArgs(BaseModel):
     session_id: str
-    speaker: str = Field(..., min_length=1, max_length=60, description="The voice as the transcript calls it now (otros, S1, a name)")
+    speaker: str = Field(..., min_length=1, max_length=60, description="The voice as the transcript calls it now (otros, S1, Voz 2, a name)")
     name: str = Field(..., min_length=1, max_length=60)
+    uri: str = Field("", max_length=400, pattern=r"^(hoard://.*)?$", description="Address of the person in People, when known")
+    remember: bool = Field(True, description="Recognise this voice in other recordings")
+
+
+class VoicesArgs(BaseModel):
+    session_id: str
+    separate: bool = Field(True, description="Tell the voices apart if they are not yet; false only reads what there is")
+    again: bool = Field(False, description="Do it once more even if they are already apart")
+    not_person: str = Field("", max_length=60, description="A voice («Voz 2») whose proposed name is wrong")
+    undo: bool = Field(False, description="Put the transcript back as it was before")
+    wait_s: float = Field(60, ge=0, le=150)
 
 
 class ImportTranscriptArgs(BaseModel):
@@ -360,7 +371,7 @@ def run_transcript(svc: Services, a: TranscriptArgs):
         "segments": lines,
         "next_from_s": next_from,
         "note": ("No speech was detected in this session (silence or noise only); there is nothing to quote. " if session.get("stats", {}).get("no_speech") else "")
-        + "Speaker labels come from the audio channel (yo = microphone, otros = system audio). Live segments are provisional; segments with hallucination signals were dropped.",
+        + "yo = microphone and otros = system audio come from the audio channel; «Voz 2» is one voice of the others, told apart by its sound and not named yet. Live segments are provisional; segments with hallucination signals were dropped.",
     }
 
 
@@ -391,8 +402,24 @@ def run_correct(svc: Services, a: CorrectArgs):
 
 def run_speaker(svc: Services, a: SpeakerArgs):
     _require(svc, a.session_id)
-    changed = svc.sessions.rename_speaker(a.session_id, a.speaker, a.name)
+    changed = svc.voices.name(a.session_id, a.speaker, a.name, uri=a.uri or None, remember=a.remember)
     return {"session_id": a.session_id, "speaker": a.speaker, "name": a.name, "changed": changed}
+
+
+def run_voices(svc: Services, a: VoicesArgs):
+    _require(svc, a.session_id)
+    if a.not_person:
+        return svc.voices.refuse(a.session_id, a.not_person)
+    if a.undo:
+        return svc.voices.undo(a.session_id)
+    view = svc.voices.view(a.session_id)
+    if a.separate and view["state"] in ("none", "failed") or a.separate and a.again:
+        view = svc.voices.schedule(a.session_id)
+    limit = time.monotonic() + a.wait_s
+    while view["state"] == "working" and time.monotonic() < limit:
+        time.sleep(0.3)
+        view = svc.voices.view(a.session_id)
+    return view
 
 
 def run_import_transcript(svc: Services, a: ImportTranscriptArgs):
@@ -665,6 +692,7 @@ TOOLS: list[Tool] = [
     Tool("scribe_stop", "Stop the recording in progress; the final transcription runs in the background and replaces the live one.\nSinónimos: parar, detener, deja de grabar, termina la grabación, fin de la reunión.", SessionIdArgs, _ann(False, False, True), run_stop),
     Tool("scribe_correct", "Correct lines of a transcript: what they say or who says them. Corregir la transcripción.\nChanges the words or the speaker of the given lines (ids come from scribe_transcript); an empty text takes the line out. The answer carries how they were. Search, exports and new minutes use the corrected text; transcribing the session again replaces it.\nSinónimos: corregir transcripción, está mal transcrito, quien habla es, cambiar una frase, error de transcripción.", CorrectArgs, _ann(False, False, True), run_correct),
     Tool("scribe_speaker", "Give a voice its name in a whole transcript (otros -> Marta). Poner nombre a quien habla.\nRenames one speaker in every line of the session and in the quotes of its minutes. Two voices with the same name become one.\nSinónimos: quién habla, renombrar hablante, ese es, la otra voz es, poner nombre a la voz.", SpeakerArgs, _ann(False, False, True), run_speaker),
+    Tool("scribe_voices", "Tell the voices of a recording apart and say who each one may be. Separar las voces, quién habla.\nThe lines of «otros» (or of a single track) become «Voz 1», «Voz 2»…, cut where people change, and each voice that sounds like somebody named before comes with `maybe` {name, confidence}: a question for the person, never a fact. Name a voice with scribe_speaker and it is remembered for the next recordings; not_person takes a wrong proposal away; undo puts the transcript back. Runs in Boltagon on this computer, without internet; about a minute and a half for an hour of sound.\nSinónimos: quién dijo qué, separar hablantes, diarización, de quién es la voz, varias personas en otros.", VoicesArgs, _ann(False, False, True), run_voices),
     Tool("scribe_import_transcript", "Create a session from a transcript written elsewhere: SRT, WebVTT or `Name: words` text. Importar una transcripción.\nKeeps times and speakers when the text has them. The session has no sound; it can be searched, summarised into minutes and exported like any other.\nSinónimos: importar transcripción, subtítulos, srt, vtt, transcripción de la llamada, notas de quién dijo qué, chat de la reunión.", ImportTranscriptArgs, _ann(False, False, False), run_import_transcript),
     Tool("scribe_note", "Append text to a session's notes (decisions, action items, a summary the user approved).\nAn identical trailing note is returned with existing=true instead of appended again.\nSinónimos: nota, apunta, añade a las notas, apuntes de la sesión.", NoteArgs, _ann(False, False, True), run_note),
     Tool("scribe_tag", "Add or remove tags on a session (idempotent: existing tags are kept once).\nSinónimos: etiqueta, etiquetar, categoría, marcar, cliente, proyecto.", TagArgs, _ann(False, False, True), run_tag),

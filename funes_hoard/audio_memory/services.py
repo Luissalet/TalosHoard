@@ -29,6 +29,7 @@ from .transcribe import select_transcriber, whisper_available, whistle_available
 from .transcribe.fake import FakeWhisperModel
 from .transcribe.whistle import WhistleEngine, WhistleTranscriber
 from .transcribe.whisper import WhisperTranscriber
+from .voices import VoicesService
 from .vad import HAVE_WEBRTCVAD
 from funes_hoard.hoard_link import family
 from .worker import TranscriptionWorker
@@ -73,6 +74,7 @@ class Services:
         self.recorder.on_stopped = self.pipeline.enqueue_final
         self.minutes = MinutesService(self.db, self.sessions, self.settings, link_provider, emit=emit if emit is not None else family.emit)
         self.minutes.on_saved = lambda session_id: meeting_commitments.keep_in_step(self, session_id)
+        self.voices = VoicesService(self.sessions, self.settings, self.bus)
         self.chapters = ChaptersService(self.db, self.sessions, self.settings, link_provider)
         self.requirements = RequirementsService(self.db, self.sessions)
         self.bench = BenchJobs(self.worker, lambda: self.transcriber, lambda: self.settings.get().vad_sensitivity, config.data_dir)
@@ -106,6 +108,7 @@ class Services:
 
     def _transcribed(self, session_id: str) -> None:
         """A final pass finished: the old minutes (if any) describe replaced text, so write new ones when wanted."""
+        self.voices.after_transcription(session_id)
         self.minutes.discard(session_id)
         self.minutes.after_transcription(session_id)
         self.chapters.discard(session_id)
@@ -129,6 +132,7 @@ class Services:
             except Exception:  # pragma: no cover
                 pass
         self.worker.stop()
+        self.voices.close()
         self.minutes.close()
         self.chapters.close()
         if isinstance(self.transcriber, WhisperTranscriber):

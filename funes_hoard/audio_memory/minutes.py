@@ -37,7 +37,7 @@ from .db import Database
 from .due_dates import resolve_due
 from .export import hms
 from .settings import SettingsStore
-from .store import SessionStore
+from .store import VOICE_LABEL, SessionStore
 from . import minutes_revisions
 from .timeparse import iso_local
 
@@ -60,14 +60,16 @@ _OTHERS_WORDS = {"otros", "otro", "otra", "others", "other", "ellos"}
 SYSTEM_PROMPT = (
     "You write meeting minutes from a speech-recognition transcript. Lines look like "
     "`[mm:ss] speaker: text`; the speaker `yo` is the user (microphone), `otros` is everyone else (system audio, may "
-    "be several people) and `S1` means one track with no speaker information. Recognition can contain errors.\n"
+    "be several people), `Voz 2` is one person whose name is not known yet and `S1` means one track with no speaker information. "
+    "Recognition can contain errors.\n"
     "Rules: write in the language of the transcript. Use only what the transcript says; never invent a person, a "
     "task, a date or a decision. An action item is something somebody explicitly commits to do (or is asked to do "
     "and accepts). For each one give `quote`: the exact words from the transcript that show the commitment, copied "
     "character by character from one or two consecutive lines, without the timestamp or the speaker label. "
     "`owner` is `yo` when the user commits (the user says \"me encargo\", \"te lo mando\", \"I'll send\"; on a single "
     "track `S1` a first-person promise is the user's), otherwise the name of the person as spoken, or null when "
-    "nobody is named. Never use a speaker label (`otros`, `S1`, `S2`) as an owner or counterpart. `counterpart` is who it "
+    "nobody is named. A numbered voice (`Voz 2`) or a named speaker who commits is the owner. Never use `otros`, `S1` or `S2` "
+    "as an owner or counterpart. `counterpart` is who it "
     "is for, if said (`yo` when the other side promises something to the user). `due_text` is the deadline in the "
     "words used (\"el viernes\"), `due_date` only if it is an exact calendar day you can compute from the meeting "
     "date given, otherwise null. Return a single JSON object and nothing else."
@@ -190,7 +192,7 @@ class Transcript:
     def locate(self, quote: str) -> dict | None:
         """Evidence for a quote: its literal transcript text plus time and speaker of the lines holding it."""
         wanted = _squash(quote).strip(" \"'“”«»…")
-        wanted = re.sub(r"^\[\d{1,2}:\d{2}(?::\d{2})?\]\s*(?:yo|otros|S\d+)?:?\s*", "", wanted, flags=re.IGNORECASE)
+        wanted = re.sub(r"^\[\d{1,2}:\d{2}(?::\d{2})?\]\s*(?:yo|otros|S\d+|Voz \d+)?:?\s*", "", wanted, flags=re.IGNORECASE)
         wanted = wanted.strip(" \"'“”«»…")
         if len(wanted) < 6:
             return None
@@ -337,8 +339,11 @@ def infer_owner(entry: dict, evidence: dict, transcript: Transcript) -> tuple[st
         counterpart = OWNER_ME if aimed_at_me or model_counterpart == OWNER_ME else (model_counterpart if model_counterpart.lower() != subject.lower() else "")
         return subject, counterpart
     owner = model_owner
-    if first and not me_ok and owner == OWNER_ME:
-        owner = ""  # somebody else's "I": the user did not say it
+    if first and not me_ok:
+        if speaker.lower() not in _OTHERS_WORDS and not _LABEL.match(speaker) and "+" not in speaker:
+            owner = speaker  # one known voice says "I": it is theirs
+        elif owner == OWNER_ME:
+            owner = ""  # somebody else's "I": the user did not say it
     counterpart = model_counterpart
     if counterpart and counterpart.lower() == owner.lower():
         counterpart = ""
@@ -420,7 +425,7 @@ def attendees_of(minutes: dict) -> list[str]:
     for raw in candidates:
         name = _squash(str(raw or ""))[:80]
         key = name.lower()
-        if not name or key in _ME_WORDS or key in seen:
+        if not name or key in _ME_WORDS or key in seen or VOICE_LABEL.match(name):
             continue
         seen.add(key)
         names.append(name)
