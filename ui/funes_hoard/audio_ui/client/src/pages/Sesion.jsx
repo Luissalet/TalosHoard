@@ -8,7 +8,9 @@ import MinutesRelated, { isPrivateSession } from "../components/FamilyRelated.js
 import { FamilyLinksOf } from "../components/FamilyLinks.jsx";
 import Minutes, { SPHERE_LABEL } from "../components/Minutes.jsx";
 import Player from "../components/Player.jsx";
+import Screen from "../components/Screen.jsx";
 import Transcript from "../components/Transcript.jsx";
+import Voices from "../components/Voices.jsx";
 import { Confirm, PageHeader, StatusChip } from "../components/ui.jsx";
 import { fmtDateTime, fmtDuration, KIND_LABEL } from "../format.js";
 import { useLive } from "../live.js";
@@ -41,9 +43,13 @@ export default function Sesion() {
   const [chaptersState, setChaptersState] = useChapters(id, !!session && session.status === "done");
   const [minutesState, setMinutesState] = useState(null);
   useEffect(() => setMinutesState(null), [id]);
+  const [moments, setMoments] = useState(null);
+  const [undo, setUndo] = useState(null);
 
   const load = useCallback(() => api.session(id).then(setSession).catch(() => setMissing(true)), [id]);
   useEffect(() => { load(); }, [load]);
+  const finished = !!session && session.status === "done";
+  useEffect(() => { if (finished) api.moments(id).then(setMoments).catch(() => setMoments(null)); }, [id, finished]);
   const active = !!session && (session.status === "recording" || session.status === "processing");
   const { segments: liveSegments } = useLive(id, active, () => load());
   // After an assistant turn the session is read again in place; the title/notes being typed keep their text.
@@ -64,7 +70,7 @@ export default function Sesion() {
     if (session && session.status === "done" && Number.isFinite(t) && t > 0) goTo(t);
   }, [session && session.status, route.query]); // eslint-disable-line react-hooks/exhaustive-deps
   // A meeting imported with its transcript has no audio: the moment is shown in the text.
-  const silent = !!session && session.origin === "baird" && !session.audio_path;
+  const silent = !!session && ["baird", "transcript"].includes(session.origin) && !session.audio_path;
   const goTo = (t, play = true) => { if (silent) setTime(t + 0.01); else setSeek({ t, play }); };
 
   if (missing) return <p className="help">Esta sesión no existe (puede que se haya borrado). <a href="#/sesiones" className="btn-link">Volver</a></p>;
@@ -86,6 +92,20 @@ export default function Sesion() {
   };
   const segments = active ? [...session.segments.filter((s) => !liveSegments.some((l) => l.id === s.id)), ...liveSegments].sort((a, b) => a.start_s - b.start_s || a.id - b.id) : session.segments;
   const isRecordingThis = status.recording && status.recording.session_id === id;
+  const takeLines = (lines) => { if (lines) setSession((s) => ({ ...s, segments: lines })); else load(); };
+  const offerUndo = (message, run) => setUndo(message ? { message, run } : null);
+  const correct = async (change) => {
+    const result = await act(() => api.correctLines(id, [change]));
+    if (!result) return;
+    takeLines(result.segments);
+    const before = result.before[0];
+    if (!before) return;
+    const gone = change.text === "";
+    offerUndo(gone ? "Línea quitada." : "Línea corregida.", async () => {
+      const back = await act(() => (gone ? api.restoreLine(id, before) : api.correctLines(id, [{ id: change.id, text: before.text, speaker: before.speaker }])), gone ? "Línea restaurada." : "Corrección deshecha.");
+      if (back) takeLines(back.segments);
+    });
+  };
 
   return (
     <div>
@@ -106,7 +126,7 @@ export default function Sesion() {
         </select>
         <span>{fmtDateTime(session.started_at)}</span>
         <span>· {fmtDuration(session.duration_s)}</span>
-        <span>· {session.sources.mic && session.sources.system ? "micrófono + sistema" : session.sources.mic ? "micrófono" : "sistema"}</span>
+        <span>· {session.origin === "transcript" ? "transcripción importada" : session.sources.mic && session.sources.system ? "micrófono + sistema" : session.sources.mic ? "micrófono" : "sistema"}</span>
         <span>· {session.language === "auto" ? "idioma detectado" : session.language}</span>
         {session.error && <span className="chip chip-danger">{session.error}</span>}
         {session.stats && session.stats.no_speech && <span className="chip chip-warn">sin voz detectada</span>}
@@ -122,16 +142,24 @@ export default function Sesion() {
           {session.status === "done" && !silent && <Player sessionId={id} duration={session.duration_s} seekTo={seek} onTime={setTime} chapters={chaptersState && chaptersState.chapters} />}
           {session.status === "processing" && <div className="banner banner-processing">Transcribiendo la sesión completa… el texto provisional se sustituirá al terminar.</div>}
           <Chapters sessionId={id} state={chaptersState} setState={setChaptersState} onSeek={goTo} notify={notify} time={time} />
-          <Minutes sessionId={id} sessionDone={session.status === "done"} onSeek={goTo} onShow={(t) => goTo(t, false)} notify={notify} onState={setMinutesState} linksOff={isPrivateSession(session)} focus={route.query.get("accion")} />
+          <Screen sessionId={id} moments={moments} time={time} onSeek={(t) => goTo(t, false)} />
+          <Minutes moments={moments} sessionId={id} sessionDone={session.status === "done"} onSeek={goTo} onShow={(t) => goTo(t, false)} notify={notify} onState={setMinutesState} linksOff={isPrivateSession(session)} focus={route.query.get("accion")} />
           <section className="panel-white">
             <div className="mb-2 flex items-center justify-between">
               <h2 className="text-[17px] font-semibold">Transcripción</h2>
               <span className="help">{segments.length} líneas · pulsa una para saltar</span>
             </div>
-            {session.status === "done" && !segments.length ? (
+            {session.status === "done" && <Voices sessionId={id} segments={segments} act={act} onChanged={takeLines} onUndo={offerUndo} />}
+            {undo && (
+              <div className="mb-3 flex flex-wrap items-center gap-2 text-[13px]" role="status" data-undo="">
+                <span>{undo.message}</span>
+                <button type="button" className="btn btn-sm" onClick={() => { setUndo(null); undo.run(); }}>Deshacer</button>
+              </div>
+            )}
+            {session.status === "done" && !segments.length && !undo ? (
               <p className="help px-2 py-6 text-center">Sin voz detectada: la grabación solo contiene silencio o ruido, así que no hay texto que mostrar.</p>
             ) : (
-              <Transcript segments={segments} currentTime={session.status === "done" ? time : null} onSeek={session.status === "done" ? goTo : undefined} follow={active} />
+              <Transcript onCorrect={session.status === "done" ? correct : undefined} segments={segments} currentTime={session.status === "done" ? time : null} onSeek={session.status === "done" ? goTo : undefined} follow={active} />
             )}
           </section>
         </div>

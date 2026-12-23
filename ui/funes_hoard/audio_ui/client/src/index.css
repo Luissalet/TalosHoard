@@ -145,6 +145,8 @@ textarea.field { min-height: 80px; resize: vertical; }
 .seg-S1 { border-left-color: var(--s1-line); }
 .seg-S1 .who { background: var(--s1-bg); color: var(--s1-ink); }
 .seg.live .text { color: var(--muted); font-style: italic; }
+.seg-edit { grid-template-columns: 52px 56px minmax(0, 1fr) auto; }
+.seg .who { overflow-wrap: anywhere; }
 .transcript { max-height: 60dvh; overflow-y: auto; padding: 4px 0; }
 
 .wave { position: relative; display: flex; align-items: flex-end; gap: 1px; height: 64px; width: 100%; background: var(--white); border: 1px solid var(--line); border-radius: 8px; padding: 6px; cursor: pointer; overflow: hidden; }

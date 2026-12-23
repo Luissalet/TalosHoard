@@ -46,6 +46,36 @@ function LiveView({ rec, onStop }) {
   );
 }
 
+/** What is still to be done from earlier meetings. */
+function Pending() {
+  const { act } = useApp();
+  const [items, setItems] = useState([]);
+  const load = () => api.followUps().then((r) => setItems(r.items.slice(0, 40))).catch(() => setItems([]));
+  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!items.length) return null;
+  const done = async (item) => { await act(() => api.resolve(item.session_id, item.id, true), "Marcado como hecho."); load(); };
+  return (
+    <section className="panel-white mt-5" aria-labelledby="pending-title" data-follow-ups="">
+      <h2 id="pending-title" className="mb-2 text-[17px] font-semibold">Pendiente de otras reuniones ({items.length})</h2>
+      <ul className="grid gap-2 pl-0" style={{ listStyle: "none" }}>
+        {items.map((item) => (
+          <li key={`${item.session_id}${item.id}`} className="flex items-start gap-3">
+            <input type="checkbox" className="mt-1" style={{ width: 16, height: 16, accentColor: "var(--accent)" }} checked={false} onChange={() => done(item)} aria-label={`Hecho: ${item.text}`} />
+            <div className="min-w-0">
+              <div className="break-words">{item.text}</div>
+              <div className="flex flex-wrap items-center gap-2 help">
+                {item.owner && <span className="chip chip-tag">{item.owner === "yo" ? "Yo" : item.owner}</span>}
+                {item.due_date && <span className="chip chip-warn">{item.due_date.split("-").reverse().join("-")}</span>}
+                <a className="btn-link" href={`#/sesiones/${item.session_id}${item.start_s != null ? `?t=${item.start_s}` : ""}`}>{item.title}</a>
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export default function Grabar() {
   const { status, act, stopRecording } = useApp();
   const s = status.settings;
@@ -131,6 +161,7 @@ export default function Grabar() {
           {!mic && !system && <span className="help">Elige al menos una fuente.</span>}
         </div>
       </form>
+      <Pending />
     </div>
   );
 }

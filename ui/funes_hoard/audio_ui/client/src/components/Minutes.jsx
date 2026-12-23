@@ -80,12 +80,14 @@ function Pictures({ sessionId, frames }) {
 function Agreement({ sessionId, item, onDone, notify }) {
   const [owner, setOwner] = useState(item.owner || "");
   const [due, setDue] = useState(item.due_date || "");
+  const [whom, setWhom] = useState(item.counterpart || "");
   const [words, setWords] = useState(null);
   const [saving, setSaving] = useState(false);
-  useEffect(() => { setOwner(item.owner || ""); setDue(item.due_date || ""); setWords(null); }, [item.owner, item.due_date, item.action]);
+  useEffect(() => { setOwner(item.owner || ""); setDue(item.due_date || ""); setWhom(item.counterpart || ""); setWords(null); }, [item.owner, item.due_date, item.counterpart, item.action]);
   const patch = {};
   if (owner.trim() !== (item.owner || "")) patch.owner = owner.trim();
   if (due !== (item.due_date || "")) patch.due = due;
+  if (whom.trim() !== (item.counterpart || "")) patch.counterpart = whom.trim();
   if (words !== null && words.trim() && words.trim() !== item.action) patch.action = words.trim();
   const dirty = Object.keys(patch).length > 0;
   const save = async (event) => {
@@ -112,6 +114,9 @@ function Agreement({ sessionId, item, onDone, notify }) {
         <label className="grid gap-1" htmlFor={`owner-${item.id}`}><span className="help">Responsable</span>
           <input id={`owner-${item.id}`} className="field field-sm" style={{ width: 150 }} list={`people-${sessionId}`} placeholder="yo o un nombre" maxLength={80}
             value={owner} onChange={(e) => setOwner(e.target.value)} />
+        </label>
+        <label className="grid gap-1" htmlFor={`whom-${item.id}`}><span className="help">Para quién</span>
+          <input id={`whom-${item.id}`} className="field field-sm" style={{ width: 150 }} list={`people-${sessionId}`} maxLength={80} value={whom} onChange={(e) => setWhom(e.target.value)} />
         </label>
         <label className="grid gap-1" htmlFor={`due-${item.id}`}><span className="help">Fecha</span>
           <input id={`due-${item.id}`} type="date" className="field field-sm w-auto" value={due} onChange={(e) => setDue(e.target.value)} />
@@ -200,8 +205,62 @@ function Versions({ sessionId, minutes, onDone, notify }) {
   );
 }
 
+/** A new agreement written by hand. */
+function NewAgreement({ sessionId, onAdd }) {
+  const empty = { action: "", owner: "", due: "" };
+  const [draft, setDraft] = useState(null);
+  if (!draft) return <button type="button" className="btn btn-sm mt-2" onClick={() => setDraft(empty)} data-add-action="">Añadir acuerdo</button>;
+  const set = (key) => (e) => setDraft({ ...draft, [key]: e.target.value });
+  const submit = async (e) => {
+    e.preventDefault();
+    if (draft.action.trim() && await onAdd({ action: draft.action.trim(), owner: draft.owner.trim(), due: draft.due })) setDraft(null);
+  };
+  return (
+    <form className="mt-2 grid gap-2 rounded-md border p-3 text-[13px]" style={{ borderColor: "var(--line)" }} onSubmit={submit}>
+      <label className="grid gap-1"><span className="help">Acuerdo</span><input className="field field-sm" maxLength={300} value={draft.action} onChange={set("action")} autoFocus required /></label>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="grid gap-1"><span className="help">Responsable</span><input className="field field-sm" style={{ width: 150 }} list={`people-${sessionId}`} placeholder="yo o un nombre" maxLength={80} value={draft.owner} onChange={set("owner")} /></label>
+        <label className="grid gap-1"><span className="help">Fecha</span><input type="date" className="field field-sm w-auto" value={draft.due} onChange={set("due")} /></label>
+        <button type="submit" className="btn btn-sm btn-primary">Guardar</button>
+        <button type="button" className="btn btn-sm" onClick={() => setDraft(null)}>Cancelar</button>
+      </div>
+    </form>
+  );
+}
+
+const lines = (text) => text.split("\n").map((line) => line.trim()).filter(Boolean);
+
+/** Summary, decisions, open questions and attendees corrected by hand: one per line. */
+function EditMinutes({ minutes, onSave, onClose }) {
+  const [draft, setDraft] = useState({ summary: minutes.summary, decisions: minutes.decisions.join("\n"), open_questions: minutes.open_questions.join("\n"), participants: minutes.participants.join(", ") });
+  const set = (key) => (e) => setDraft({ ...draft, [key]: e.target.value });
+  const submit = async (e) => {
+    e.preventDefault();
+    const patch = {};
+    if (draft.summary !== minutes.summary) patch.summary = lines(draft.summary);
+    if (draft.decisions !== minutes.decisions.join("\n")) patch.decisions = lines(draft.decisions);
+    if (draft.open_questions !== minutes.open_questions.join("\n")) patch.open_questions = lines(draft.open_questions);
+    if (draft.participants !== minutes.participants.join(", ")) patch.participants = draft.participants.split(",").map((x) => x.trim()).filter(Boolean);
+    if (!Object.keys(patch).length || await onSave(patch)) onClose();
+  };
+  return (
+    <form className="mb-4 grid gap-3" onSubmit={submit} data-edit-minutes="">
+      {[["summary", "Resumen (una idea por línea)"], ["decisions", "Decisiones (una por línea)"], ["open_questions", "Preguntas abiertas (una por línea)"]].map(([key, label]) => (
+        <label key={key}><span className="label">{label}</span><textarea className="field" rows={3} value={draft[key]} onChange={set(key)} /></label>
+      ))}
+      <label><span className="label">Participantes (separados por comas)</span><input className="field" value={draft.participants} onChange={set("participants")} /></label>
+      <div className="flex gap-2">
+        <button type="submit" className="btn btn-sm btn-primary">Guardar acta</button>
+        <button type="button" className="btn btn-sm" onClick={onClose}>Cancelar</button>
+      </div>
+    </form>
+  );
+}
+
 /** Meeting minutes of a finished session: summary, decisions, action items with evidence, open questions. */
-export default function Minutes({ sessionId, sessionDone, onSeek, onShow, notify, onState, linksOff = false, focus = null }) {
+export default function Minutes({ sessionId, sessionDone, onSeek, onShow, notify, onState, linksOff = false, focus = null, moments = null }) {
+  const [editing, setEditing] = useState(false);
+  const [removed, setRemoved] = useState(null);
   const [state, setState] = useState(null);
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
@@ -287,6 +346,30 @@ export default function Minutes({ sessionId, sessionDone, onSeek, onShow, notify
     setSending(false);
   };
 
+  // Changes made by hand: each one is a new version of the minutes.
+  const change = async (work, message) => {
+    try {
+      const result = await work();
+      if (result && result.sent && result.sent.state === "partial") notify("Guardado; alguna app no respondió, vuelve a enviar.");
+      else if (message) notify(message);
+      await load();
+      return true;
+    } catch (error) {
+      notify(error.message);
+      return false;
+    }
+  };
+  const edit = (patch, message = "Acta guardada.") => change(() => api.editMinutes(sessionId, patch), message);
+  const resolve = (itemId, resolved) => change(() => api.resolve(sessionId, itemId, resolved), resolved ? "Marcado como hecho." : "Vuelve a estar pendiente.");
+  const remove = async (item) => { if (await edit({ actions: [{ id: item.id, remove: true }] }, "Acuerdo quitado.")) setRemoved(item); };
+  const putBack = async () => {
+    const item = removed;
+    setRemoved(null);
+    await edit({ actions: [{ action: item.action, owner: item.owner || "", counterpart: item.counterpart || "", due: item.due_date || "", quote: (item.evidence && item.evidence.quote) || "" }] }, "Acuerdo recuperado.");
+  };
+  // The picture of the screen when the sentence of an agreement was said (only in meetings recorded here).
+  const screenAt = (at) => ((moments && moments.windows) || []).find((w) => w.frame && at >= w.at && at < w.to);
+
   const noModel = !minutes && model && !model.available;
   const failure = last && ["error", "no_model"].includes(last.status) ? last : null;
 
@@ -296,6 +379,7 @@ export default function Minutes({ sessionId, sessionDone, onSeek, onShow, notify
         <h2 id="minutes-title" className="text-[17px] font-semibold">Acta</h2>
         <div className="flex flex-wrap gap-2">
           {minutes && <button type="button" className="btn btn-sm" onClick={copy}>Copiar Markdown</button>}
+          {minutes && <button type="button" className="btn btn-sm" aria-expanded={editing} onClick={() => setEditing(!editing)}>Editar acta</button>}
           <button type="button" className="btn btn-sm btn-primary" disabled={busy || generating || noModel} onClick={() => generate(!!minutes)}>
             {generating ? "Escribiendo…" : minutes ? "Regenerar acta" : "Generar acta"}
           </button>
@@ -314,6 +398,7 @@ export default function Minutes({ sessionId, sessionDone, onSeek, onShow, notify
             : "Todavía no hay acta. El modelo local la escribe a partir de la transcripción y comprueba que cada compromiso cite palabras que de verdad se dijeron."}
         </p>
       )}
+      {minutes && editing && <EditMinutes minutes={minutes} onSave={edit} onClose={() => setEditing(false)} />}
       {minutes && (
         // «Enlaces de la familia»: hoard:// URIs written in the minutes become links to their place (not for a private
         // session); the block is created again whenever the minutes change.
@@ -356,11 +441,13 @@ export default function Minutes({ sessionId, sessionDone, onSeek, onShow, notify
                     aria-current={focus && item.id === focus ? "true" : undefined} className="rounded-md border p-3"
                     style={{ borderColor: focus && item.id === focus ? "var(--accent)" : "var(--line)", boxShadow: focus && item.id === focus ? "0 0 0 2px var(--accent)" : undefined }}>
                     <div className="flex flex-wrap items-center gap-2">
+                      <label className="check"><input type="checkbox" checked={!!item.outcome} onChange={(e) => resolve(item.id, e.target.checked)} />Hecho</label>
                       <span className="chip chip-tag">{OWNER_LABEL[item.owner] || item.owner || "¿quién?"}</span>
                       {item.counterpart && <span className="help">para {OWNER_LABEL[item.counterpart] || item.counterpart}</span>}
                       {whenOf(item) && <span className="chip chip-warn">{whenOf(item)}</span>}
+                      <button type="button" className="btn-link ml-auto text-[12px]" onClick={() => remove(item)}>Quitar</button>
                     </div>
-                    <div className="mt-1 font-semibold">{item.action}</div>
+                    <div className="mt-1 font-semibold" style={item.outcome ? { textDecoration: "line-through", color: "var(--muted)" } : undefined}>{item.action}</div>
                     {item.evidence.from_minutes ? <p className="help mt-1">Escrito en el acta, sin frase localizada en la transcripción.</p> : (
                       <button type="button" className="mt-1 block w-full text-left help" onClick={() => onSeek && onSeek(item.evidence.start_s)} aria-label={`Ir a la frase, ${fmtClock(item.evidence.start_s)}`}>
                         <span className="num font-semibold" style={{ color: "var(--accent)" }}>{fmtClock(item.evidence.start_s)} ▸</span>{" "}
@@ -368,11 +455,26 @@ export default function Minutes({ sessionId, sessionDone, onSeek, onShow, notify
                       </button>
                     )}
                     <Pictures sessionId={sessionId} frames={item.evidence.frames} />
+                    {!item.evidence.from_minutes && screenAt(item.evidence.start_s) && (() => {
+                      const w = screenAt(item.evidence.start_s);
+                      return (
+                        <a href={api.screenUrl(sessionId, w.frame)} target="_blank" rel="noreferrer" className="mt-2 inline-block" aria-label={`Lo que había en pantalla: ${w.title || w.app}`} data-action-screen="">
+                          <img src={api.screenUrl(sessionId, w.frame, true)} alt={w.title || w.app} title={w.title || w.app} loading="lazy" className="rounded border" style={{ maxHeight: 96, borderColor: "var(--line)" }} />
+                        </a>
+                      );
+                    })()}
                     <Agreement sessionId={sessionId} item={item} onDone={load} notify={notify} />
                   </li>
                 ))}
               </ul>
             )}
+            {removed && (
+              <div className="mt-2 flex flex-wrap items-center gap-2" role="status">
+                <span>Quitado: «{removed.action}».</span>
+                <button type="button" className="btn btn-sm" onClick={putBack}>Deshacer</button>
+              </div>
+            )}
+            <NewAgreement sessionId={sessionId} onAdd={(item) => edit({ actions: [item] }, "Acuerdo añadido.")} />
           </div>
           {(acta.rectifications || []).length > 0 && (
             <div data-rectifications="">
@@ -389,7 +491,17 @@ export default function Minutes({ sessionId, sessionDone, onSeek, onShow, notify
           {minutes.open_questions.length > 0 && (
             <div>
               <h3 className="label">Preguntas abiertas</h3>
-              <ul className="list-disc pl-5">{minutes.open_questions.map((q, i) => <li key={i}>{q}</li>)}</ul>
+              <ul className="grid gap-1 pl-0" style={{ listStyle: "none" }}>{minutes.open_questions.map((q, i) => {
+                const follow = (minutes.question_follow || [])[i];
+                return (
+                  <li key={i}>
+                    <label className="check" style={follow && follow.outcome ? { textDecoration: "line-through", color: "var(--muted)" } : undefined}>
+                      {follow && <input type="checkbox" checked={!!follow.outcome} onChange={(e) => resolve(follow.id, e.target.checked)} />}
+                      <span>{q}</span>
+                    </label>
+                  </li>
+                );
+              })}</ul>
             </div>
           )}
           {minutes.participants.length > 0 && (

@@ -18,6 +18,7 @@ export default function Sesiones() {
   const [importing, setImporting] = useState(false);
   const file = useRef(null);
   const meetingFiles = useRef(null);
+  const written = useRef(null);
   const [meeting, setMeeting] = useState(false);
   const [path, setPath] = useState("");
 
@@ -48,6 +49,15 @@ export default function Sesiones() {
     setImporting(false);
     if (result && result.session_id) window.location.hash = `#/sesiones/${result.session_id}`;
   };
+  // Subtitles or a transcript written elsewhere: a session with its lines, without audio.
+  const onTranscript = (e) => {
+    const one = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (one) bring(async () => {
+      const session = await api.importTranscript({ text: await one.text(), title: one.name.replace(/\.[^.]+$/, "") });
+      return { session_id: session.id };
+    });
+  };
   const onMeetingFiles = (e) => {
     const chosen = Array.from(e.target.files || []);
     e.target.value = "";
@@ -60,6 +70,8 @@ export default function Sesiones() {
         <div className="flex flex-wrap gap-2">
           <input ref={file} type="file" accept=".wav,.mp3,.m4a,.ogg,.opus,.flac,.mp4,.webm,.mkv,.aac,.mov" className="hidden" onChange={onImport} />
           <button type="button" className="btn" disabled={importing} onClick={() => file.current && file.current.click()}>{importing ? "Importando…" : "Importar archivo"}</button>
+          <input ref={written} type="file" accept=".srt,.vtt,.txt" className="hidden" onChange={onTranscript} data-import-transcript="" />
+          <button type="button" className="btn" disabled={importing} onClick={() => written.current && written.current.click()}>Importar transcripción</button>
           <button type="button" className="btn" aria-expanded={meeting} onClick={() => setMeeting((open) => !open)} data-import-meeting="">Importar acta</button>
           <a href="#/grabar" className="btn btn-primary">Grabar</a>
         </div>

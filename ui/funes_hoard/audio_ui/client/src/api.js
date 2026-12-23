@@ -37,6 +37,20 @@ export const api = {
   makeMinutes: (id, body) => request("POST", `/audio/api/sessions/${id}/minutes`, { body }),
   sendCommitments: (id) => request("POST", `/audio/api/sessions/${id}/minutes/commitments`),
   correctAction: (id, itemId, patch) => request("PUT", `/audio/api/sessions/${id}/minutes/actions/${encodeURIComponent(itemId)}`, { body: patch }),
+  editMinutes: (id, patch) => request("PATCH", `/audio/api/sessions/${id}/minutes`, { body: patch }),
+  correctLines: (id, changes) => request("PATCH", `/audio/api/sessions/${id}/segments`, { body: { changes } }),
+  restoreLine: (id, line) => request("POST", `/audio/api/sessions/${id}/segments/restore`, { body: line }),
+  renameVoice: (id, speaker, name, uri) => request("POST", `/audio/api/sessions/${id}/speakers`, { body: { speaker, name, uri: uri || "" } }),
+  voices: (id) => request("GET", `/audio/api/sessions/${id}/voices`),
+  separateVoices: (id) => request("POST", `/audio/api/sessions/${id}/voices`),
+  joinVoices: (id) => request("POST", `/audio/api/sessions/${id}/voices/undo`),
+  refuseVoice: (id, speaker) => request("POST", `/audio/api/sessions/${id}/voices/refuse`, { body: { speaker } }),
+  followUps: () => request("GET", "/audio/api/sessions/follow-ups/items", { params: { state: "open" } }),
+  resolve: (id, itemId, resolved) => request("PUT", `/audio/api/sessions/follow-ups/${id}/${encodeURIComponent(itemId)}`, { body: { resolved } }),
+  importTranscript: (body) => request("POST", "/audio/api/import/transcript", { body }),
+  // Talos's own routes (outside /audio): what was on the computer while the meeting was recorded.
+  moments: (id) => request("GET", `/api/meetings/${encodeURIComponent(id)}/moments`),
+  screenUrl: (id, frame, small) => `/api/meetings/${encodeURIComponent(id)}/screen/${frame}${small ? "?small=1" : ""}`,
   archiveMinutes: (id) => request("POST", `/audio/api/sessions/${id}/minutes/archive`),
   minutesRevision: async (id, revision) => {
     const response = await fetch(`/audio/api/sessions/${id}/minutes/revisions/${revision}`);
