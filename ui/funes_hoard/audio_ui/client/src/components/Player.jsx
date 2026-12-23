@@ -32,10 +32,25 @@ export default function Player({ sessionId, duration, seekTo, onTime, chapters }
     if (audio.current && total) audio.current.currentTime = ratio * total;
   };
   const played = total ? time / total : 0;
+  const jump = (t) => { if (audio.current && total) audio.current.currentTime = Math.max(0, Math.min(total, t)); };
+
+  // J, K and L outside a field or dialog: ten seconds back, play or pause, ten seconds forward.
+  useEffect(() => {
+    const press = (e) => {
+      if (!audio.current || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.("input, textarea, select, [contenteditable=true], [role=dialog], dialog") || document.querySelector("[role=dialog], dialog[open]")) return;
+      const key = e.key.toLowerCase();
+      if (key === "k") { if (audio.current.paused) audio.current.play().catch(() => {}); else audio.current.pause(); }
+      else if (key === "j" || key === "l") jump(audio.current.currentTime + (key === "j" ? -10 : 10));
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", press);
+    return () => window.removeEventListener("keydown", press);
+  });
 
   return (
     <div>
-      <div className="wave" onClick={clickWave} role="slider" aria-label="Posición" aria-valuemin={0} aria-valuemax={Math.round(total)} aria-valuenow={Math.round(time)}>
+      <div className="wave" onClick={clickWave} role="slider" tabIndex={0} onKeyDown={(e) => { const by = { ArrowLeft: -5, ArrowRight: 5 }[e.key]; if (by && audio.current) { e.preventDefault(); jump(audio.current.currentTime + by); } }} aria-label="Posición" aria-valuemin={0} aria-valuemax={Math.round(total)} aria-valuenow={Math.round(time)}>
         {peaks.map((p, index) => (
           <i key={index} className={index / peaks.length <= played ? "played" : ""} style={{ height: `${Math.max(4, p * 100)}%` }} />
         ))}
