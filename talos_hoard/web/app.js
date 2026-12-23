@@ -58,6 +58,7 @@ function refreshQuickAccess(modules) {
           const link = element('a', source.title(item));
           link.href = source.href(item);
           const row = element('li');
+          Object.assign(row.dataset, { hoardThing: `hoard://talos/${key === 'audio' ? 'recording' : 'investigation'}/${item.id}`, hoardType: key === 'audio' ? 'audio' : 'collection', hoardTitle: source.title(item) });
           row.append(link);
           items.append(row);
         }

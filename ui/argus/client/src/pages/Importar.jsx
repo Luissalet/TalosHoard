@@ -104,7 +104,7 @@ export default function Importar() {
       <div className="flex flex-wrap items-center justify-between gap-3 mt-6 mb-3"><h2 className="font-semibold">Capturas importadas</h2><button type="button" className="btn" disabled={busy} onClick={load}>Actualizar</button></div>
       {data?.frames.length === 0 && <p className="help">Todavía no hay capturas importadas.</p>}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {data?.frames.map((frame) => <button type="button" key={frame.id} className="frame-card min-w-0 text-left" onClick={() => openFrame(frame.id)}>
+        {data?.frames.map((frame) => <button data-hoard-thing={`hoard://talos/capture/${frame.id}`} data-hoard-type="image" data-hoard-title={frame.window_title || "Captura"} type="button" key={frame.id} className="frame-card min-w-0 text-left" onClick={() => openFrame(frame.id)}>
           <img src={api.thumbUrl(frame.id)} alt={frame.window_title} loading="lazy" className="w-full object-contain" />
           <div className="p-3"><div className="font-semibold break-words">{frame.window_title}</div><div className="help">{fmtDateTime(frame.captured_at)} · {frame.ocr_status === "done" ? "Texto disponible" : "OCR " + frame.ocr_status}</div><p className="help break-words">{frame.excerpt || "Sin texto reconocido todavía"}</p></div>
         </button>)}

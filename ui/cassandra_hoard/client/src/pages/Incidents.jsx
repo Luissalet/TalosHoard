@@ -209,7 +209,7 @@ export default function Incidents({ param }) {
           const expanded = open === item.id;
           const end = item.closed_at;
           return (
-            <article key={item.id} className="panel" style={{ borderColor: item.open ? "#e5534b88" : "var(--line)" }}>
+            <article data-hoard-thing={`hoard://talos/incident/${item.id}`} data-hoard-type="text" data-hoard-title={item.name} key={item.id} className="panel" style={{ borderColor: item.open ? "#e5534b88" : "var(--line)" }}>
               <button type="button" className="w-full cursor-pointer text-left" style={{ background: "none", border: 0, color: "inherit", font: "inherit", padding: 0 }}
                 onClick={() => setOpen(expanded ? null : item.id)} aria-expanded={expanded}>
                 <div className="flex flex-wrap items-center gap-2">

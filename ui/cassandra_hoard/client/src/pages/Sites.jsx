@@ -305,7 +305,7 @@ export default function SitesCard() {
       {sites.length === 0 && <div className="help px-3 pb-3 text-[12px]">{t("sites_empty")} <span className="mono">{data.sites_file}</span></div>}
       {sites.map((site) => (
         <React.Fragment key={site.id}>
-          <div className="site-row" data-testid="site-row" role="button" tabIndex={0} aria-expanded={open === site.id}
+          <div data-hoard-thing={`hoard://talos/site/${site.id}`} data-hoard-type="link" data-hoard-title={site.name} className="site-row" data-testid="site-row" role="button" tabIndex={0} aria-expanded={open === site.id}
             onClick={() => setOpen(open === site.id ? null : site.id)} onKeyDown={(e) => e.key === "Enter" && setOpen(open === site.id ? null : site.id)}>
             <div className="min-w-0">
               <div className="truncate font-medium">{site.name}</div>

@@ -36,7 +36,7 @@ export default function Fijados() {
       ) : (
         <div className="panel-white p-0">
           {clips.map((clip) => (
-            <div key={clip.id} className="row">
+            <div data-hoard-thing={!clip.sensitive ? `hoard://talos/clip/${clip.id}` : undefined} data-hoard-type="text" data-hoard-title={clip.label || clip.preview} key={clip.id} className="row">
               {clip.sensitive ? (
                 <span className="help flex-1">Contenido oculto</span>
               ) : (

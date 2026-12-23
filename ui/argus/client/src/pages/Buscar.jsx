@@ -50,7 +50,7 @@ function Moment({ hit, openFrame, onSimilar }) {
   const [all, setAll] = useState(false);
   const strip = all ? hit.frame_ids : hit.frame_ids.slice(0, 6);
   return (
-    <li className="rounded-lg border p-2" style={{ borderColor: "var(--line)", background: "var(--white)" }}>
+    <li data-hoard-thing={`hoard://talos/capture/${hit.id}`} data-hoard-type="image" data-hoard-title={hit.window_title || hit.app || "Captura"} className="rounded-lg border p-2" style={{ borderColor: "var(--line)", background: "var(--white)" }}>
       <button type="button" className="frame-card grid grid-cols-[112px_minmax(0,1fr)] gap-3 md:grid-cols-[160px_minmax(0,1fr)]" onClick={() => openFrame(hit.id)}>
         <img className="thumb" src={api.thumbUrl(hit.id)} alt="" loading="lazy" />
         <div className="min-w-0">

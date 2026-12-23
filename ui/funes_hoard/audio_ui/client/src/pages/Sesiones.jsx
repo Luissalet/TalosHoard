@@ -112,7 +112,7 @@ export default function Sesiones() {
       ) : (
         <div className="panel-white p-0 md:px-3">
           {rows.map((s) => (
-            <a key={s.id} href={`#/sesiones/${s.id}`} className="row">
+            <a data-hoard-thing={`hoard://talos/recording/${s.id}`} data-hoard-type="audio" data-hoard-title={s.title} key={s.id} href={`#/sesiones/${s.id}`} className="row">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{s.title}</span>
                 <StatusChip status={s.status} />

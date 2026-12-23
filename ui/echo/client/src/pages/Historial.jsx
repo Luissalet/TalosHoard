@@ -74,7 +74,7 @@ function ClipRow({ clip, onCopy, onRead, onImage, onPin, onDelete, onLabel, sele
   }
 
   return (
-    <div className="row" title={`${clip.source_app || "origen desconocido"} · ${when(clip.last_seen_at)} · copiado ${clip.times}×`}>
+    <div data-hoard-thing={`hoard://talos/clip/${clip.id}`} data-hoard-type="text" data-hoard-title={clip.label || clip.preview} className="row" title={`${clip.source_app || "origen desconocido"} · ${when(clip.last_seen_at)} · copiado ${clip.times}×`}>
       <input type="checkbox" className="clip-selection" checked={selected} disabled={!selected && selectionFull} onChange={() => onSelect(clip.id)} aria-label={`Seleccionar copia ${clip.id}: ${clip.preview || "sin texto"}`} />
       {clip.kind === "image" && <img src={api.imageUrl(clip.id)} alt="" className="h-10 w-10 shrink-0 rounded object-cover" />}
       <button type="button" className="row-main min-w-0 flex-1 text-left" onClick={() => onCopy(clip.id)}>

@@ -77,7 +77,7 @@ export default function Buscar() {
         <div className="grid gap-4">
           <p className="help" role="status">{currentResult.total} {currentResult.total === 1 ? "coincidencia mostrada" : "coincidencias mostradas"} en {currentResult.sessions.length} {currentResult.sessions.length === 1 ? "sesión" : "sesiones"}{sessionId ? " · Sólo esta sesión" : ""}</p>
           {currentResult.sessions.map(({ session, hits }) => (
-            <section key={session.id} className="panel-white">
+            <section data-hoard-thing={`hoard://talos/recording/${session.id}`} data-hoard-type="audio" data-hoard-title={session.title} key={session.id} className="panel-white">
               <div className="mb-2 flex flex-wrap items-center gap-2">
                 <a href={`#/sesiones/${session.id}`} className="min-w-0 flex-1 truncate text-[15px] font-semibold" style={{ color: "var(--accent)" }}>{session.title}</a>
                 <span className="chip">{KIND_LABEL[session.kind]}</span>

@@ -7,7 +7,7 @@ import { useCopilotRefresh, useCopilotView } from "../copilot-view.js";
 
 function FrameCard({ frame, current, onOpen }) {
   return (
-    <button type="button" className="frame-card" aria-current={current || undefined} onClick={() => onOpen(frame.id)}>
+    <button data-hoard-thing={`hoard://talos/capture/${frame.id}`} data-hoard-type="image" data-hoard-title={frame.window_title || fmtTime(frame.captured_at)} type="button" className="frame-card" aria-current={current || undefined} onClick={() => onOpen(frame.id)}>
       <img className="thumb" src={api.thumbUrl(frame.id)} alt="" loading="lazy" />
       <div className="mt-2 flex items-baseline justify-between gap-2">
         <span className="num text-[13px] font-semibold">{fmtTime(frame.captured_at)}</span>
@@ -52,7 +52,7 @@ function SessionFrames({ session, openFrame }) {
 
 function SessionRow({ session, open, onToggle, openFrame }) {
   return (
-    <li className="rounded-lg border" style={{ borderColor: open ? "var(--accent)" : "var(--line)", background: "var(--white)" }}>
+    <li data-hoard-thing={!open ? `hoard://talos/capture/${session.first_id}` : undefined} data-hoard-type="image" data-hoard-title={session.window_title || session.app} className="rounded-lg border" style={{ borderColor: open ? "var(--accent)" : "var(--line)", background: "var(--white)" }}>
       <button type="button" className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 text-left" onClick={onToggle} aria-expanded={open}>
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-2">
