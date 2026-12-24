@@ -4,7 +4,7 @@ import { useApp } from "../App.jsx";
 import { KIND_LABEL } from "../format.js";
 import ClipComparison from "./ClipComparison.jsx";
 
-export default function ClipBundle({ ids, onChange, refreshRevision }) {
+export default function ClipBundle({ ids, onChange, refreshRevision, openId = null }) {
   const { notify } = useApp();
   const [bundle, setBundle] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -28,12 +28,13 @@ export default function ClipBundle({ ids, onChange, refreshRevision }) {
   }, [ids, origins, separator, name, activeId]);
   async function refreshSelections() {
     setError("");
-    try { setSaved((await api.selections()).selections); }
+    try { const rows = (await api.selections()).selections; setSaved(rows); return rows; }
     catch (failure) { setError(`No se pudieron listar las selecciones guardadas. ${failure.message}`); }
   }
-  useEffect(() => { refreshSelections(); }, []);
-  function openSelection() {
-    const row = saved.find((value) => String(value.id) === pick);
+  // #/historial?reunidas=<id> opens that saved selection.
+  useEffect(() => { refreshSelections().then((rows) => { if (openId && rows) { setPick(String(openId)); openSelection(openId, rows); } }); }, [openId]); // eslint-disable-line react-hooks/exhaustive-deps
+  function openSelection(id = pick, rows = saved) {
+    const row = rows.find((value) => String(value.id) === String(id));
     if (!row) return;
     setActiveId(row.id); setName(row.name); onChange([...row.ids]);
     setOrigins(row.include_origins); setSeparator(row.separator); setBundle(null); setError("");

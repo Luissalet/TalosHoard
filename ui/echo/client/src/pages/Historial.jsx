@@ -107,8 +107,8 @@ function ClipRow({ clip, onCopy, onRead, onImage, onPin, onDelete, onLabel, sele
   );
 }
 
-export default function Historial() {
-  const { act } = useApp();
+export default function Historial({ param, bundle }) {
+  const { act, notify } = useApp();
   const [kind, setKind] = useState("");
   const [q, setQ] = useState("");
   const [app, setApp] = useState("");
@@ -143,6 +143,12 @@ export default function Historial() {
     setImage(null);
     setReading(id);
   }
+
+  // #/historial/<id>: that copy, open. It may be older than the ones in the list.
+  useEffect(() => {
+    if (!param) return;
+    api.clip(param).then((clip) => (clip.kind === "image" ? openImage(clip.id, null) : openText(clip.id))).catch((e) => notify(e.message));
+  }, [param]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function select(id) {
     setSelected((ids) => ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id]);
@@ -242,7 +248,7 @@ export default function Historial() {
 
       {reading !== null && <ClipReader key={reading} id={reading} onClose={() => setReading(null)} refreshRevision={comparisonRevision} />}
       {image !== null && <ClipImage key={image} id={image} onClose={closeImage} refreshRevision={comparisonRevision} />}
-      <ClipBundle ids={selected} onChange={setSelected} refreshRevision={comparisonRevision} />
+      <ClipBundle ids={selected} onChange={setSelected} refreshRevision={comparisonRevision} openId={bundle} />
 
       <div className="help my-3 break-words" role="status" aria-live="polite">
         {app ? <>Aplicación: <strong>{app}</strong>. </> : "Todas las aplicaciones. "}

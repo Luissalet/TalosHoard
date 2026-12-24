@@ -18,8 +18,9 @@ export const useApp = () => useContext(AppContext);
 
 function useHashRoute() {
   const read = () => {
-    const parts = window.location.hash.replace(/^#\/?/, "").split("/");
-    return { page: parts[0] || "historial", param: parts[1] || null };
+    const [path, query] = window.location.hash.replace(/^#\/?/, "").split("?");
+    const parts = path.split("/");
+    return { page: parts[0] || "historial", param: parts[1] || null, bundle: new URLSearchParams(query || "").get("reunidas") };
   };
   const [route, setRoute] = useState(read);
   useEffect(() => {
@@ -124,7 +125,7 @@ export default function App() {
               No se pudo contactar con Echo: {error}. <button type="button" className="btn-link" onClick={refreshStatus}>Reintentar</button>
             </div>
           )}
-          <Component param={route.param} />
+          <Component param={route.param} bundle={route.bundle} />
         </main>
       </div>
       <Toast message={toast} onClose={() => setToast(null)} />
