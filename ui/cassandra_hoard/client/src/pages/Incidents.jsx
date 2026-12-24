@@ -61,6 +61,7 @@ function Context({ item, t, lang }) {
         ))}
       </ul>
       <IncidentTimeline item={item} lang={lang} />
+      {!item.closed_at && item.context?.house?.url && <a className="btn btn-sm" href={item.context.house.url} target="_blank" rel="noreferrer">{lang === "es" ? "Abrir la vigilancia" : "Open the watch"}</a>}
       {!item.context_final && <div className="help">{t("context_pending")}</div>}
       {ctx.job && (
         <div>

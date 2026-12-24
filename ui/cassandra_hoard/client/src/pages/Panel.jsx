@@ -268,7 +268,7 @@ function Detail({ service, onRestart, t, lang }) {
   );
 }
 
-export default function Panel() {
+export default function Panel({ query }) {
   const { status, act, t, lang, refresh } = useApp();
   const [lanes, setLanes] = useState(null);
   const [services, setServices] = useState([]);
@@ -321,7 +321,7 @@ export default function Panel() {
       <Summary status={status} t={t} />
       <FaustusWaiting info={status?.faustus_attention} t={t} />
       <FarmCard t={t} />
-      <SitesCard />
+      <SitesCard focus={query?.get("site")} />
       <div className="flex items-center justify-between text-[12px]">
         <span className="help">{t("lanes_24h")}</span>
         <span className="help num">−24 {t("hours_ago")} · · · {t("now")}</span>

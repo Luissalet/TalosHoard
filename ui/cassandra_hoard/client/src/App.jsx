@@ -23,7 +23,7 @@ export const useApp = () => useContext(AppContext);
 
 function useHashRoute() {
   const read = () => {
-    const [path, qs] = window.location.hash.replace(/^#\/?/, "").split("?");
+    const [path, qs] = window.location.hash.replace(/^#\/?sites\/([^/?]+)/, "#/panel?site=$1").replace(/^#\/?/, "").split("?");
     const parts = path.split("/");
     return { page: parts[0] || "panel", param: parts[1] || null, query: new URLSearchParams(qs || "") };
   };

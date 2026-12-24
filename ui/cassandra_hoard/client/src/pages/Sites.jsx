@@ -230,10 +230,13 @@ function AddRow({ onAdd, t }) {
   );
 }
 
-export default function SitesCard() {
+export default function SitesCard({ focus = null }) {
   const { act, t, lang } = useApp();
   const [data, setData] = useState(null);
-  const [open, setOpen] = useState(null);
+  const [open, setOpen] = useState(focus);
+  // The address of a site (#/sites/<id>) shows it open.
+  useEffect(() => { if (focus) setOpen(focus); }, [focus]);
+  useEffect(() => { if (focus && data) document.querySelector(`[data-hoard-thing="hoard://talos/site/${CSS.escape(focus)}"]`)?.scrollIntoView({ block: "center" }); }, [focus, !!data]); // eslint-disable-line react-hooks/exhaustive-deps
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [seo, setSeo] = useState({});
