@@ -214,6 +214,10 @@ td.selcell:hover{background:var(--hoard-elevated);box-shadow:inset 2px 0 0 var(-
   #main > header { flex-wrap: wrap; padding: 8px 12px; }
   #main > header #filter { flex: 1 1 120px; min-width: 0; }
   #rootinfo { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+  /* The name column takes what the fixed ones leave: drop the secondary ones. */
+  #p-explorer :is(th, td):is(:nth-child(3), :nth-child(5), :nth-child(6), :nth-child(7)) { display: none; }
+  #p-files :is(th, td):is(:nth-child(3), :nth-child(5)) { display: none; }
+  #p-stale :is(th, td):is(:nth-child(4), :nth-child(5)) { display: none; }
 }
 
 /* treemap */
