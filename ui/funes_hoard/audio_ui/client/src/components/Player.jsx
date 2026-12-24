@@ -2,11 +2,14 @@ import React, { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { fmtClock } from "../format.js";
 
+const SPEEDS = [1, 1.25, 1.5, 1.75, 2];
+
 /** Native audio element plus a waveform-lite bar (peaks) that seeks on click. */
 export default function Player({ sessionId, duration, seekTo, onTime, chapters }) {
   const audio = useRef(null);
   const [peaks, setPeaks] = useState([]);
   const [time, setTime] = useState(0);
+  const [speed, setSpeed] = useState(1);
   const total = (audio.current && audio.current.duration) || duration || 0;
 
   useEffect(() => {
@@ -61,6 +64,9 @@ export default function Player({ sessionId, duration, seekTo, onTime, chapters }
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <audio ref={audio} controls preload="metadata" src={api.audioUrl(sessionId)} onTimeUpdate={onUpdate} onSeeked={onUpdate} className="min-w-0 flex-1" style={{ height: 36 }} />
+        <select className="field field-sm w-auto num" value={speed} aria-label="Velocidad" onChange={(e) => { const next = Number(e.target.value); setSpeed(next); audio.current.playbackRate = next; }}>
+          {SPEEDS.map((v) => <option key={v} value={v}>{String(v).replace(".", ",")}×</option>)}
+        </select>
         <span className="help num">{fmtClock(time)} / {fmtClock(total)}</span>
       </div>
     </div>

@@ -155,6 +155,16 @@ textarea.field { min-height: 80px; resize: vertical; }
 .wave .cursor { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--rec-dot); pointer-events: none; }
 .wave .chapter-tick { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent); opacity: 0.8; }
 .wave .chapter-tick::before { content: ""; position: absolute; top: 0; left: -3px; width: 8px; height: 8px; background: var(--accent); border-radius: 0 0 3px 3px; }
+.lanes { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 4px 8px; align-items: center; }
+.lane-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lane { position: relative; height: 14px; background: var(--soft); border-radius: 4px; overflow: hidden; cursor: pointer; }
+.lane > i { position: absolute; top: 2px; bottom: 2px; min-width: 2px; border-radius: 2px; background: var(--supporting-ink); }
+.lane > i.now { background: var(--accent); }
+.lane > .cursor { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--rec-dot); pointer-events: none; }
+.lane-screen { height: 24px; }
+.lane-screen > button { position: absolute; top: 0; bottom: 0; overflow: hidden; padding: 0 6px; border: 0; border-right: 1px solid var(--line); background: none; color: var(--supporting-ink); font: inherit; font-size: 11px; line-height: 24px; text-align: left; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
+.lane-screen > button[aria-current] { color: var(--ink); font-weight: 600; }
+.lane-screen > button.mark { width: 6px; margin-left: -3px; padding: 0; border: 0; border-radius: 3px; background: var(--accent); }
 .chapter-row { display: block; width: 100%; text-align: left; padding: 6px 10px; border-radius: 6px; border: 1px solid transparent; background: transparent; cursor: pointer; }
 .chapter-row:hover { background: var(--bar-bg); }
 .chapter-row.current { border-color: var(--accent); background: var(--bar-bg); }

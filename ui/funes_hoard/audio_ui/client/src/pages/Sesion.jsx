@@ -6,6 +6,7 @@ import { useApp } from "../App.jsx";
 import Chapters, { useChapters } from "../components/Chapters.jsx";
 import MinutesRelated, { isPrivateSession } from "../components/FamilyRelated.jsx";
 import { FamilyLinksOf } from "../components/FamilyLinks.jsx";
+import Lanes from "../components/Lanes.jsx";
 import Minutes, { SPHERE_LABEL } from "../components/Minutes.jsx";
 import Player from "../components/Player.jsx";
 import Screen from "../components/Screen.jsx";
@@ -48,6 +49,10 @@ export default function Sesion() {
 
   const load = useCallback(() => api.session(id).then(setSession).catch(() => setMissing(true)), [id]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    document.addEventListener("hoard-proposal-applied", load);
+    return () => document.removeEventListener("hoard-proposal-applied", load);
+  }, [load]);
   const finished = !!session && session.status === "done";
   useEffect(() => { if (finished) api.moments(id).then(setMoments).catch(() => setMoments(null)); }, [id, finished]);
   const active = !!session && (session.status === "recording" || session.status === "processing");
@@ -137,9 +142,12 @@ export default function Sesion() {
           <span className="help" title={(session.stats.final.echo.texts || []).join(" | ")}>· {session.stats.final.echo.removed} líneas de eco del micrófono eliminadas</span>
         )}
       </div>
+      <hoard-proposal uri={`hoard://talos/recording/${id}`} />
+      <hoard-proposal uri={`hoard://talos/minutes/${id}`} />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="grid gap-4">
           {session.status === "done" && !silent && <Player sessionId={id} duration={session.duration_s} seekTo={seek} onTime={setTime} chapters={chaptersState && chaptersState.chapters} />}
+          {session.status === "done" && <Lanes segments={segments} moments={moments} duration={session.duration_s} time={time} onSeek={(t) => goTo(t, false)} />}
           {session.status === "processing" && <div className="banner banner-processing">Transcribiendo la sesión completa… el texto provisional se sustituirá al terminar.</div>}
           <Chapters sessionId={id} state={chaptersState} setState={setChaptersState} onSeek={goTo} notify={notify} time={time} />
           <Screen sessionId={id} moments={moments} time={time} onSeek={(t) => goTo(t, false)} />

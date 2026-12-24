@@ -282,6 +282,10 @@ export default function Minutes({ sessionId, sessionDone, onSeek, onShow, notify
 
   // After an assistant turn (it may have written or regenerated the minutes) read them again in place.
   useTurnRefresh(() => { if (sessionDone) load(); });
+  useEffect(() => {
+    document.addEventListener("hoard-proposal-applied", load);
+    return () => document.removeEventListener("hoard-proposal-applied", load);
+  }, [load]);
 
   useEffect(() => {
     clearInterval(timer.current);

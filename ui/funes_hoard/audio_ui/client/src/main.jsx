@@ -5,6 +5,9 @@ import "./index.css";
 import { install as installCopilot } from "./copilot.js";
 
 installCopilot();
+// What an agent leaves as a proposal is answered in its page.
+const proposals = "/api/family/proposals.js";
+import(/* @vite-ignore */ proposals).catch(() => {});
 
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>
