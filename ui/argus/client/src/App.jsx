@@ -21,14 +21,15 @@ const AppContext = createContext(null);
 export const useApp = () => useContext(AppContext);
 
 function useHashRoute() {
-  const read = () => (window.location.hash.replace(/^#\/?/, "").split("/")[0] || "linea");
+  const read = () => (window.location.hash.replace(/^#\/?/, "").split("?")[0] || "linea");
   const [route, setRoute] = useState(read);
   useEffect(() => {
     const onChange = () => setRoute(read());
     window.addEventListener("hashchange", onChange);
     return () => window.removeEventListener("hashchange", onChange);
   }, []);
-  return route;
+  const [page, param = null] = route.split("/");
+  return [page, param];
 }
 
 function Icon({ d }) {
@@ -40,7 +41,7 @@ function Icon({ d }) {
 }
 
 export default function App() {
-  const route = useHashRoute();
+  const [route, param] = useHashRoute();
   const [status, setStatus] = useState(null);
   const [error, setError] = useState(null);
   const [toast, setToast] = useState(null);
@@ -145,7 +146,7 @@ export default function App() {
               onPrivate={(v) => act(() => api.setPrivate(v), v ? "Modo privado activado." : "Modo privado desactivado.")}
             />
           </div>
-          {status ? <Component key={page.path} /> : !error && <p className="help p-8">Cargando…</p>}
+          {status ? <Component key={page.path} param={param} /> : !error && <p className="help p-8">Cargando…</p>}
         </main>
       </div>
       {viewer && <FrameViewer frameId={viewer} onClose={() => setViewer(null)} onNavigate={setViewer} />}

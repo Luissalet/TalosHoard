@@ -52,7 +52,7 @@ function SessionFrames({ session, openFrame }) {
 
 function SessionRow({ session, open, onToggle, openFrame }) {
   return (
-    <li data-hoard-thing={!open ? `hoard://talos/capture/${session.first_id}` : undefined} data-hoard-type="image" data-hoard-title={session.window_title || session.app} className="rounded-lg border" style={{ borderColor: open ? "var(--accent)" : "var(--line)", background: "var(--white)" }}>
+    <li id={`window-${session.first_id}`} data-hoard-thing={!open ? `hoard://talos/capture/${session.first_id}` : undefined} data-hoard-type="image" data-hoard-title={session.window_title || session.app} className="rounded-lg border" style={{ borderColor: open ? "var(--accent)" : "var(--line)", background: "var(--white)" }}>
       <button type="button" className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 text-left" onClick={onToggle} aria-expanded={open}>
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-2">
@@ -73,7 +73,29 @@ function SessionRow({ session, open, onToggle, openFrame }) {
   );
 }
 
-export default function Timeline() {
+/** The day as a strip: each window where it was, as long as it lasted. */
+function DayStrip({ sessions, open, onPick }) {
+  const at = (iso) => new Date(iso).getTime() / 1000;
+  const from = Math.min(...sessions.map((s) => at(s.start)));
+  const to = Math.max(...sessions.map((s) => at(s.end)), from + 60);
+  const span = to - from;
+  const step = [60, 300, 600, 900, 1800, 3600, 7200, 10800].find((s) => span / s <= 8) || 14400;
+  const marks = [];
+  for (let m = Math.ceil(from / step) * step; m < to; m += step) if (m - from > span / 40 && to - m > span / 40) marks.push(m);
+  return (
+    <div className="day-strip" aria-label="El día">
+      <div>
+        {sessions.map((s) => (
+          <button key={s.first_id} type="button" tabIndex={-1} aria-current={s.first_id === open ? "true" : undefined} title={`${fmtTime(s.start).slice(0, 5)} · ${s.window_title || s.app} · ${fmtDuration(s.duration_s)}`}
+            style={{ left: `${((at(s.start) - from) / span) * 100}%`, width: `${((at(s.end) - at(s.start)) / span) * 100}%` }} onClick={() => onPick(s)}>{s.window_title || s.app}</button>
+        ))}
+      </div>
+      <div className="help num">{marks.map((m) => <span key={m} style={{ left: `${((m - from) / span) * 100}%` }}>{new Date(m * 1000).toTimeString().slice(0, 5)}</span>)}</div>
+    </div>
+  );
+}
+
+export default function Timeline({ param }) {
   const { status, openFrame, act, refresh } = useApp();
   const [days, setDays] = useState([]);
   const [day, setDay] = useState(localDay());
@@ -82,10 +104,15 @@ export default function Timeline() {
   const [error, setError] = useState(null);
   const [open, setOpen] = useState(null); // first_id of the expanded session (stable while today grows)
 
+  // #/linea/<capture>: the day it was taken, with that capture open.
+  useEffect(() => {
+    if (!param) return;
+    api.frame(param).then((f) => { setDay(localDay(new Date(f.captured_at))); openFrame(Number(param)); }).catch((e) => setError(e.message));
+  }, [param]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     api.days().then((d) => {
       setDays(d.days);
-      if (d.days.length && !d.days.some((x) => x.day === localDay())) setDay((current) => (current === localDay() ? d.days[0].day : current));
+      if (!param && d.days.length && !d.days.some((x) => x.day === localDay())) setDay((current) => (current === localDay() ? d.days[0].day : current));
     }).catch(() => {});
   }, [status?.frames_total]);
 
@@ -173,6 +200,7 @@ export default function Timeline() {
             {sessions.length} sesiones · {shownFrames} pantallas · {fmtDuration(shownSeconds)} en pantalla
             {dayInfo ? ` · ${dayInfo.hidden} momentos ocultos por exclusiones` : ""}
           </p>
+          <DayStrip sessions={sessions} open={open} onPick={(s) => { setOpen(s.first_id); requestAnimationFrame(() => document.getElementById(`window-${s.first_id}`)?.scrollIntoView({ block: "nearest" })); }} />
           <ul className="grid gap-2">
             {sessions.map((s) => (
               <SessionRow key={s.first_id} session={s} open={open === s.first_id} onToggle={() => setOpen(open === s.first_id ? null : s.first_id)} openFrame={openFrame} />

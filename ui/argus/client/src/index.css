@@ -113,6 +113,12 @@ select.field { appearance: auto; }
 .frame-card:hover { background: var(--soft); }
 .frame-card[aria-current="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 
+.day-strip { margin-bottom: 16px; }
+.day-strip > div:first-child { position: relative; height: 26px; background: var(--soft); border-radius: 6px; overflow: hidden; }
+.day-strip button { position: absolute; top: 0; bottom: 0; min-width: 3px; overflow: hidden; padding: 0 6px; border: 0; border-right: 1px solid var(--line); background: var(--white); color: var(--supporting-ink); font: inherit; font-size: 11px; line-height: 26px; text-align: left; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
+.day-strip button[aria-current] { background: var(--accent); color: var(--white); }
+.day-strip > .num { position: relative; height: 18px; font-size: 11px; overflow: hidden; }
+.day-strip > .num span { position: absolute; transform: translateX(-50%); }
 .scrubber { width: 100%; accent-color: var(--accent); }
 
 .ocr-layer { position: absolute; inset: 0; }
